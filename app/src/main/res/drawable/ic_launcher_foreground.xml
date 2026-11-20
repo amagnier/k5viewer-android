@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- radio body -->
+    <path android:fillColor="#2B323A" android:pathData="M36,22h36a4,4 0,0 1,4 4v58a4,4 0,0 1,-4 4h-36a4,4 0,0 1,-4 -4v-58a4,4 0,0 1,4 -4z" />
+    <!-- LCD -->
+    <path android:fillColor="#E8EEF0" android:pathData="M39,28h30v18h-30z" />
+    <path android:fillColor="#20262C" android:pathData="M42,33h14v3h-14zM42,39h24v3h-24z" />
+    <!-- keys -->
+    <path android:fillColor="#C9D1D9" android:pathData="M39,52h7v5h-7zM50.5,52h7v5h-7zM62,52h7v5h-7zM39,61h7v5h-7zM50.5,61h7v5h-7zM62,61h7v5h-7zM39,70h7v5h-7zM50.5,70h7v5h-7zM62,70h7v5h-7z" />
+</vector>

@@ -1,0 +1,269 @@
+package com.f4hwn.k5viewer;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+
+/**
+ * A radio key. A tap sends a short press, holding past LONG_PRESS_MS sends a
+ * long press. Repeating keys (up/down) instead send short presses while held.
+ */
+final class KeyButton extends View {
+
+    interface OnKeyListener {
+        void onKey(int key, boolean longPress);
+    }
+
+    /** Label values drawn as shapes instead of text. */
+    static final String GLYPH_UP = "\u25B2";
+    static final String GLYPH_DOWN = "\u25BC";
+    /** Sub-label drawn as "#" above a padlock, like the F key. */
+    static final String SUB_LOCK = "#LOCK";
+
+    private static final long LONG_PRESS_MS = 500;
+    private static final long REPEAT_DELAY_MS = 450;
+    private static final long REPEAT_INTERVAL_MS = 150;
+
+    // Colors of the K1 / K5 V3 keypad: black caps, cyan print
+    private static final int CAP = 0xFF16181B;
+    private static final int CAP_PRESSED = 0xFF2B3036;
+    private static final int RIM = 0xFF050607;
+    private static final int PRINT = 0xFF3BB8F0;
+    // Size of the print relative to the key height; lower = smaller text
+    private static final float PRINT_SCALE = 0.62f;
+
+    private final int key;
+    private final String label;
+    private final String[] subLines;
+    private final String badge;
+    private final boolean repeat;
+    private final OnKeyListener listener;
+
+    private final Paint capPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF rect = new RectF();
+    private final RectF tmp = new RectF();
+    private final Path path = new Path();
+
+    private boolean pressed;
+    private boolean longSent;
+
+    private final Runnable longPress = () -> {
+        longSent = true;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        send(true);
+    };
+
+    private final Runnable repeatPress = new Runnable() {
+        @Override
+        public void run() {
+            longSent = true;
+            send(false);
+            postDelayed(this, REPEAT_INTERVAL_MS);
+        }
+    };
+
+    /**
+     * @param subLabel printed right of the main label; "\n" splits it on two lines
+     * @param badge    boxed letter (A-D) printed next to M / up / down / EXIT, or null
+     */
+    KeyButton(Context context, int key, String label, String subLabel, String badge,
+              boolean repeat, OnKeyListener listener) {
+        super(context);
+        this.key = key;
+        this.label = label;
+        this.subLines = subLabel == null || subLabel.isEmpty() ? new String[0] : subLabel.split("\n");
+        this.badge = badge;
+        this.repeat = repeat;
+        this.listener = listener;
+
+        Typeface bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
+        mainPaint.setColor(PRINT);
+        mainPaint.setTypeface(label.length() > 1 ? Typeface.create(bold, Typeface.BOLD_ITALIC) : bold);
+        subPaint.setColor(PRINT);
+        subPaint.setTypeface(bold);
+        strokePaint.setColor(PRINT);
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeCap(Paint.Cap.ROUND);
+        strokePaint.setStrokeJoin(Paint.Join.ROUND);
+        setContentDescription(label + (subLabel == null ? "" : " " + subLabel.replace('\n', ' ')));
+    }
+
+    private void send(boolean longPress) {
+        listener.onKey(key, longPress);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pressed = true;
+                longSent = false;
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                if (repeat) postDelayed(repeatPress, REPEAT_DELAY_MS);
+                else postDelayed(longPress, LONG_PRESS_MS);
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (pressed && !longSent) send(false);
+                // fall through
+            case MotionEvent.ACTION_CANCEL:
+                pressed = false;
+                removeCallbacks(longPress);
+                removeCallbacks(repeatPress);
+                invalidate();
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        float w = getWidth();
+        float h = getHeight();
+        float inset = Math.min(w, h) * 0.07f;
+        float drop = inset * 0.6f;
+        rect.set(inset, inset, w - inset, h - inset - drop);
+        float r = rect.height() * 0.34f;
+
+        // rim / drop shadow, then the cap; pressed keys sink onto the rim
+        capPaint.setShader(null);
+        capPaint.setColor(RIM);
+        canvas.drawRoundRect(rect.left, rect.top + drop, rect.right, rect.bottom + drop, r, r, capPaint);
+        if (pressed) rect.offset(0, drop);
+        capPaint.setColor(pressed ? CAP_PRESSED : CAP);
+        canvas.drawRoundRect(rect, r, r, capPaint);
+        if (pressed) {
+            strokePaint.setStrokeWidth(Math.max(2f, inset * 0.35f));
+            strokePaint.setAlpha(110);
+            canvas.drawRoundRect(rect, r, r, strokePaint);
+            strokePaint.setAlpha(255);
+        }
+
+        drawPrint(canvas, rect);
+    }
+
+    /** Lays out main label, sub-label and badge as one centered group. */
+    private void drawPrint(Canvas canvas, RectF cap) {
+        float h = cap.height() * PRINT_SCALE;
+        boolean glyph = GLYPH_UP.equals(label) || GLYPH_DOWN.equals(label);
+        boolean lock = subLines.length == 1 && SUB_LOCK.equals(subLines[0]);
+        boolean digit = label.length() == 1 && !glyph;
+
+        mainPaint.setTextSize(h * (digit ? 0.66f : 0.46f));
+        subPaint.setTextSize(h * (subLines.length > 1 || lock ? 0.27f : 0.32f));
+
+        float mainW = glyph ? h * 0.46f : mainPaint.measureText(label);
+        float subW = 0;
+        if (lock) {
+            subW = h * 0.32f;
+        } else {
+            for (String line : subLines) subW = Math.max(subW, subPaint.measureText(line));
+        }
+        float badgeS = badge != null ? h * 0.34f : 0;
+        float gap = h * 0.07f;
+        float total = mainW + (subW > 0 ? gap + subW : 0) + (badgeS > 0 ? gap * 0.6f + badgeS : 0);
+
+        // Shrink the whole group if it would not fit the key
+        float scale = Math.min(1f, cap.width() * 0.86f / total);
+        canvas.save();
+        canvas.scale(scale, scale, cap.centerX(), cap.centerY());
+
+        float x = cap.centerX() - total / 2;
+        float cy = cap.centerY();
+        float baseline = cy - (mainPaint.descent() + mainPaint.ascent()) / 2;
+
+        if (glyph) {
+            drawChevron(canvas, x, cy, mainW, h, GLYPH_UP.equals(label));
+        } else {
+            mainPaint.setTextAlign(Paint.Align.LEFT);
+            canvas.drawText(label, x, baseline, mainPaint);
+        }
+        x += mainW;
+
+        if (subW > 0) {
+            x += gap;
+            if (lock) {
+                drawHashLock(canvas, x, cy, subW, h);
+            } else if (subLines.length == 1) {
+                // single line sits on the main label's baseline, like the print
+                canvas.drawText(subLines[0], x, baseline, subPaint);
+            } else {
+                float lineH = subPaint.getTextSize() * 1.0f;
+                float firstBase = cy - lineH * (subLines.length - 1) / 2
+                        - (subPaint.descent() + subPaint.ascent()) / 2;
+                for (int i = 0; i < subLines.length; i++) {
+                    String line = subLines[i];
+                    float lx = x + (subW - subPaint.measureText(line)) / 2;
+                    canvas.drawText(line, lx, firstBase + i * lineH, subPaint);
+                }
+            }
+            x += subW;
+        }
+
+        if (badgeS > 0) {
+            x += gap * 0.6f;
+            // M carries its badge raised, the others lowered, as printed on the radio
+            float top = key == K5ViewerProtocol.KEY_MENU ? cy - h * 0.36f : cy - h * 0.02f;
+            drawBadge(canvas, x, top, badgeS);
+        }
+        canvas.restore();
+    }
+
+    private void drawChevron(Canvas canvas, float x, float cy, float width, float h, boolean up) {
+        float half = h * 0.12f;
+        strokePaint.setStrokeWidth(h * 0.09f);
+        path.reset();
+        if (up) {
+            path.moveTo(x, cy + half);
+            path.lineTo(x + width / 2, cy - half);
+            path.lineTo(x + width, cy + half);
+        } else {
+            path.moveTo(x, cy - half);
+            path.lineTo(x + width / 2, cy + half);
+            path.lineTo(x + width, cy - half);
+        }
+        canvas.drawPath(path, strokePaint);
+    }
+
+    private void drawBadge(Canvas canvas, float x, float top, float size) {
+        tmp.set(x, top, x + size, top + size);
+        float r = size * 0.18f;
+        strokePaint.setStrokeWidth(size * 0.1f);
+        canvas.drawRoundRect(tmp, r, r, strokePaint);
+        subPaint.setTextSize(size * 0.72f);
+        subPaint.setTextAlign(Paint.Align.CENTER);
+        float base = tmp.centerY() - (subPaint.descent() + subPaint.ascent()) / 2;
+        canvas.drawText(badge, tmp.centerX(), base, subPaint);
+        subPaint.setTextAlign(Paint.Align.LEFT);
+    }
+
+    /** "#" above a small padlock, as printed on the F key. */
+    private void drawHashLock(Canvas canvas, float x, float cy, float width, float h) {
+        subPaint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText("#", x + width / 2, cy - h * 0.06f, subPaint);
+        subPaint.setTextAlign(Paint.Align.LEFT);
+
+        float bw = width * 0.72f;
+        float bh = h * 0.17f;
+        float left = x + (width - bw) / 2;
+        float top = cy + h * 0.07f;
+        tmp.set(left, top, left + bw, top + bh);
+        capPaint.setColor(PRINT);
+        canvas.drawRoundRect(tmp, bh * 0.2f, bh * 0.2f, capPaint);
+        // shackle
+        strokePaint.setStrokeWidth(h * 0.045f);
+        float sw = bw * 0.62f;
+        tmp.set(left + (bw - sw) / 2, top - sw * 0.75f, left + (bw + sw) / 2, top + sw * 0.25f);
+        canvas.drawArc(tmp, 180, 180, false, strokePaint);
+    }
+}
