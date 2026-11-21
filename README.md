@@ -11,19 +11,14 @@ port. It needs no firmware changes and no third-party libraries.
 
 ## Screenshots
 
-| Portrait | Landscape (rotated left) |
-|---|---|
-| <img src="docs/screenshots/portrait-white-vfo.png" width="200"> | <img src="docs/screenshots/landscape-white-vfo.png" width="440"> |
+Three themes, picked from the gear menu. Each one shows the firmware version
+the radio reports.
 
-**LCD only (rotated right):** the screen alone, fullscreen.
-
-<img src="docs/screenshots/lcd-only-white-vfo.png" width="640">
-
-**Backlight colors** (tap the screen to cycle):
-
-| White | Amber | Green | Dark |
+| Theme | Portrait | Landscape (rotated left) | LCD only (rotated right) |
 |---|---|---|---|
-| <img src="docs/screenshots/lcd-only-white-vfo.png" width="200"> | <img src="docs/screenshots/lcd-only-amber-vfo.png" width="200"> | <img src="docs/screenshots/lcd-only-green-vfo.png" width="200"> | <img src="docs/screenshots/lcd-only-dark-vfo.png" width="200"> |
+| Handheld | <img src="docs/screenshots/handheld-portrait.png" width="160"> | <img src="docs/screenshots/handheld-landscape.png" width="356"> | <img src="docs/screenshots/handheld-lcd-only.png" width="356"> |
+| Desk transceiver | <img src="docs/screenshots/desk-portrait.png" width="160"> | <img src="docs/screenshots/desk-landscape.png" width="356"> | <img src="docs/screenshots/desk-lcd-only.png" width="356"> |
+| Cockpit | <img src="docs/screenshots/cockpit-portrait.png" width="160"> | <img src="docs/screenshots/cockpit-landscape.png" width="356"> | <img src="docs/screenshots/cockpit-lcd-only.png" width="356"> |
 
 ## Requirements
 

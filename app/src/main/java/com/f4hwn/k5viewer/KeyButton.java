@@ -235,8 +235,8 @@ final class KeyButton extends View {
      */
     private void drawAnnunciator(Canvas canvas, float w, float h) {
         float min = Math.min(w, h);
-        float margin = min * 0.05f;
-        float frame = min * 0.13f;
+        float margin = min * 0.03f;
+        float frame = min * 0.075f;
         rect.set(margin, margin, w - margin, h - margin);
         float r = min * skin.keyRadius;
 
@@ -434,6 +434,17 @@ final class KeyButton extends View {
 
     private void drawChevron(Canvas canvas, float x, float cy, float width, float h, boolean up) {
         float half = h * 0.12f;
+        if (skin.keyAnnunciator) {
+            // solid triangle, glowing like the legends
+            half *= 1.5f;
+            path.reset();
+            path.moveTo(x, up ? cy + half : cy - half);
+            path.lineTo(x + width / 2, up ? cy - half : cy + half);
+            path.lineTo(x + width, up ? cy + half : cy - half);
+            path.close();
+            canvas.drawPath(path, mainPaint);
+            return;
+        }
         strokePaint.setStrokeWidth(h * 0.09f);
         path.reset();
         if (up) {

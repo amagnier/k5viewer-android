@@ -65,12 +65,21 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private volatile boolean receivedFrame;
     private volatile int lastFlags = -1;
     /** Firmware version reported by the radio (null until it answers). */
-    private String firmwareVersion;
+    private volatile String firmwareVersion;
+    private ScheduledFuture<?> versionQuery;
+    private static final long VERSION_RETRY_MS = 2000;
+    private static final int VERSION_TRIES = 5;
 
     private LcdView lcd;
     private TextView status;
     private View ledRed;
     private View ledGreen;
+    private static final int LED_RED = 0xFFFF3B30;
+    private static final int LED_GREEN = 0xFF34C759;
+    private int ledFlags;
+    /** Stencil labels above the LCD and the keypad (skins with placards, landscape). */
+    private TextView lcdPlacard;
+    private TextView keypadPlacard;
     // Built once and re-arranged on rotation, so the LCD keeps its frame
     // (the radio only sends changed chunks) and the USB link stays open
     private FrameLayout root;
@@ -88,6 +97,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private TextView lcdCaption;
     /** Desk landscape: firmware version plate in the brand row, once the radio reports it. */
     private TextView firmware;
+    /** Firmware version in the top banner (skins with {@link Skin#topBanner}). */
+    private TextView bannerVersion;
     private final List<View> brandScrews = new ArrayList<>();
     private View brandSpacer;
     private Groove groove;
@@ -215,6 +226,14 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
                     lcd.clear("WAITING…");
                     keepalive = io.scheduleWithFixedDelay(
                             () -> l.write(K5ViewerProtocol.KEEPALIVE), 0, KEEPALIVE_MS, TimeUnit.MILLISECONDS);
+                    // Ask for the version once the stream is up, again if the answer gets lost
+                    int[] tries = {0};
+                    versionQuery = io.scheduleWithFixedDelay(() -> {
+                        if (firmwareVersion != null || tries[0] >= VERSION_TRIES) throw new RuntimeException("done");
+                        if (!receivedFrame) return;
+                        tries[0]++;
+                        l.write(K5ViewerProtocol.versionRequest());
+                    }, VERSION_RETRY_MS / 2, VERSION_RETRY_MS, TimeUnit.MILLISECONDS);
                 });
             } catch (IOException e) {
                 runOnUiThread(() -> {
@@ -228,6 +247,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private void disconnect() {
         if (keepalive != null) keepalive.cancel(false);
         keepalive = null;
+        if (versionQuery != null) versionQuery.cancel(false);
+        versionQuery = null;
         UsbCdcLink l = link;
         link = null;
         if (l != null) io.execute(l::close);
@@ -255,11 +276,6 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     @Override
     public void onFrame(byte[] frame, int flags) {
         lcd.setFrame(frame);
-        if (!receivedFrame) {
-            // The stream is up: ask for the version (the radio pauses the stream briefly to answer)
-            UsbCdcLink l = link;
-            if (l != null) io.execute(() -> l.write(K5ViewerProtocol.versionRequest()));
-        }
         if (!receivedFrame || flags != lastFlags) {
             receivedFrame = true;
             lastFlags = flags;
@@ -281,11 +297,14 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     }
 
     /**
-     * While the radio has reported its version: desk skin, its own plate in the landscape
-     * brand row; other skins, in place of the LCD caption or the brand-row caption plate.
+     * While the radio has reported its version: in the top banner, or (desk skin) its own
+     * plate in the landscape brand row; other skins, in place of the brand-row caption plate.
      */
     private void updateFirmware() {
         String v = firmwareVersion;
+        bannerVersion.setVisibility(skin.topBanner && v != null ? View.VISIBLE : View.GONE);
+        bannerVersion.setText(v);
+        if (skin.topBanner) return;
         boolean own = skin.speakerPanel;
         firmware.setVisibility(own && v != null && mode == Mode.LANDSCAPE ? View.VISIBLE : View.GONE);
         if (v != null) firmware.setText(v.toUpperCase(java.util.Locale.ROOT));
@@ -299,8 +318,23 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     }
 
     private void setLeds(int flags) {
-        ledRed.setAlpha((flags & K5ViewerProtocol.FLAG_LED_RED) != 0 ? 1f : 0.18f);
-        ledGreen.setAlpha((flags & K5ViewerProtocol.FLAG_LED_GREEN) != 0 ? 1f : 0.18f);
+        ledFlags = flags;
+        styleLed(ledRed, LED_RED, (flags & K5ViewerProtocol.FLAG_LED_RED) != 0);
+        styleLed(ledGreen, LED_GREEN, (flags & K5ViewerProtocol.FLAG_LED_GREEN) != 0);
+    }
+
+    /** Off LEDs fade out, or (ringed) stay in their black ring with a dark lens. */
+    private void styleLed(View led, int color, boolean on) {
+        GradientDrawable d = (GradientDrawable) led.getBackground();
+        if (skin.ledRings) {
+            led.setAlpha(1f);
+            d.setColor(on ? color : (color & 0x00FFFFFF) | 0x50000000);
+            d.setStroke(dp(3), 0xFF0D0E0F);
+        } else {
+            led.setAlpha(on ? 1f : 0.18f);
+            d.setColor(color);
+            d.setStroke(dp(1), 0xFF2B323A);
+        }
     }
 
     // ---- UI ----
@@ -333,8 +367,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         statusGroup = new LinearLayout(this);
         statusGroup.setGravity(Gravity.CENTER_VERTICAL);
-        ledRed = led(0xFFFF3B30);
-        ledGreen = led(0xFF34C759);
+        ledRed = led(LED_RED);
+        ledGreen = led(LED_GREEN);
         LinearLayout ledRow = new LinearLayout(this);
         ledRow.setGravity(Gravity.CENTER_VERTICAL);
         ledRow.addView(ledRed);
@@ -345,6 +379,13 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         status.setPadding(dp(8), 0, 0, 0);
         statusGroup.addView(status);
         headerRow.addView(statusGroup);
+        headerRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        bannerVersion = new TextView(this);
+        bannerVersion.setSingleLine(true);
+        bannerVersion.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        bannerVersion.setLetterSpacing(0.06f);
+        bannerVersion.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        headerRow.addView(bannerVersion, wrap());
         headerRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         gear = new ImageView(this);
         gear.setImageResource(R.drawable.ic_gear);
@@ -409,6 +450,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         lcdCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         lcdCaption.setGravity(Gravity.END);
         lcdCaption.setTypeface(Typeface.create(Typeface.SERIF, Typeface.NORMAL));
+        lcdPlacard = placard();
+        keypadPlacard = placard();
         groove = new Groove(this);
 
         // LCD inside a dark bezel
@@ -477,7 +520,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private void arrange(Mode newMode) {
         if (newMode == mode) return;
         mode = newMode;
-        for (View v : new View[]{header, brand, bezel, lcdCaption, sideKeys, groove, keypad, speakerPanel, statusGroup, gear}) {
+        for (View v : new View[]{header, brand, bezel, lcdCaption, sideKeys, groove, keypad, speakerPanel, statusGroup, gear, lcdPlacard, keypadPlacard}) {
             if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         }
         body.removeAllViews();
@@ -492,7 +535,14 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         body.setVisibility(View.VISIBLE);
         boolean landscape = mode == Mode.LANDSCAPE;
         boolean speaker = landscape && skin.speakerPanel;
-        if (speaker) {
+        boolean merged = landscape && skin.mergedRowLandscape;
+        if (merged) {
+            // LEDs and status lead the brand row
+            statusGroup.setOrientation(LinearLayout.HORIZONTAL);
+            statusGroup.setGravity(Gravity.CENTER_VERTICAL);
+            status.setPadding(dp(8), 0, dp(12), 0);
+            brand.addView(statusGroup, 0);
+        } else if (speaker) {
             // LEDs over the grille, status text wrapping under them if it must
             statusGroup.setOrientation(LinearLayout.VERTICAL);
             statusGroup.setGravity(Gravity.START);
@@ -505,13 +555,19 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             header.addView(statusGroup, 0);
         }
         // Desk landscape: the brand row spans the LCD and the keypad, with the gear at its end
-        if (speaker) {
+        if (speaker || merged) {
             brand.addView(gear, new LinearLayout.LayoutParams(dp(32), dp(32)));
             ((LinearLayout.LayoutParams) gear.getLayoutParams()).setMargins(dp(10), 0, 0, 0);
         } else {
             header.addView(gear, new LinearLayout.LayoutParams(dp(32), dp(32)));
         }
         updateFirmware();
+        // merged row: the model name is on the LCD placard instead
+        model.setVisibility(skin.model != null && !skin.modelHidden && !merged ? View.VISIBLE : View.GONE);
+        lcdPlacard.setText(skin.lcdPlacard);
+        keypadPlacard.setText(skin.keypadPlacard);
+        lcdPlacard.setTextColor(skin.statusText);
+        keypadPlacard.setTextColor(skin.statusText);
         for (KeyButton k : keys) k.setWide(landscape && skin.keyLandscapeWide);
 
         boolean desk = skin.model != null;
@@ -522,9 +578,16 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
         sideLp.setMargins(0, dp(10), 0, landscape ? 0 : dp(4));
 
+        LinearLayout.LayoutParams headerLp = matchWidth();
+        if (skin.topBanner) {
+            // out to the inner panel's edges, like the caption band
+            int out = dp(16) - dp(skin.panelInsetX);
+            headerLp.setMargins(-out, 0, -out, dp(landscape ? 10 : 4));
+        }
+
         if (!landscape) {
             body.setOrientation(LinearLayout.VERTICAL);
-            body.addView(header);
+            body.addView(header, headerLp);
             body.addView(brand, brandLp);
             body.addView(bezel, matchWidth());
             body.addView(lcdCaption, captionLp(false));
@@ -537,6 +600,15 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
 
         body.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout row = body;
+        if (skin.topBanner) {
+            // the banner spans the LCD column and the keypad
+            body.setOrientation(LinearLayout.VERTICAL);
+            body.addView(header, headerLp);
+            row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            body.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
         if (speaker) {
             body.addView(speakerPanel, new LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.MATCH_PARENT));
             Groove g = new Groove(this);
@@ -545,7 +617,6 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             body.addView(g, gl);
         }
         // row: LCD column | groove | keypad; under the brand row when it spans both
-        LinearLayout row = body;
         if (speaker) {
             LinearLayout main = new LinearLayout(this);
             main.setOrientation(LinearLayout.VERTICAL);
@@ -559,10 +630,15 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
-        if (!speaker) {
-            left.addView(header);
-            left.addView(brand, brandLp);
+        if (merged) {
+            LinearLayout.LayoutParams topLp = matchWidth();
+            topLp.setMargins(0, 0, 0, dp(6));
+            left.addView(brand, topLp);
+        } else if (!speaker) {
+            if (!skin.topBanner) left.addView(header);
+            if (!skin.brandHiddenLandscape) left.addView(brand, brandLp);
         }
+        if (merged && skin.lcdPlacard != null) left.addView(lcdPlacard, matchWidth());
         // The LCD takes whatever height is left and keeps its 2:1 aspect inside it
         FrameLayout lcdSlot = new FrameLayout(this);
         lcdSlot.addView(bezel, new FrameLayout.LayoutParams(
@@ -578,7 +654,15 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         LinearLayout.LayoutParams padLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT,
                 skin.keyLandscapeWide ? 0.8f : 1f);
         padLp.setMargins(skin.grooves ? dp(10) : dp(16), 0, 0, 0);
-        row.addView(keypad, padLp);
+        if (merged && skin.keypadPlacard != null) {
+            LinearLayout padCol = new LinearLayout(this);
+            padCol.setOrientation(LinearLayout.VERTICAL);
+            padCol.addView(keypadPlacard, matchWidth());
+            padCol.addView(keypad, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            row.addView(padCol, padLp);
+        } else {
+            row.addView(keypad, padLp);
+        }
     }
 
     private void setSystemBarsHidden(boolean hidden) {
@@ -657,6 +741,19 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
 
         status.setTextColor(skin.statusText);
+        if (ledRed != null) setLeds(ledFlags);
+        bannerVersion.setTextColor(skin.brandText);
+        if (skin.topBanner) {
+            GradientDrawable plate = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xFF17181A, skin.brandBg});
+            plate.setCornerRadius(dp(6));
+            plate.setStroke(dp(1), skin.brandStroke);
+            header.setBackground(plate);
+            header.setPadding(dp(12), dp(2), dp(4), dp(2));
+        } else {
+            header.setBackground(null);
+            header.setPadding(0, 0, 0, 0);
+        }
         grille.setPrintColor(skin.statusText);
         gear.setImageTintList(ColorStateList.valueOf(skin.icon));
 
@@ -807,6 +904,15 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             if (horizontal) canvas.drawRect(0, half, w, h, paint);
             else canvas.drawRect(half, 0, w, h, paint);
         }
+    }
+
+    private TextView placard() {
+        TextView t = new TextView(this);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        t.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+        t.setLetterSpacing(0.3f);
+        t.setPadding(dp(4), 0, 0, dp(4));
+        return t;
     }
 
     private View led(int color) {

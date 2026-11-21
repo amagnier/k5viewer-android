@@ -78,6 +78,22 @@ final class Skin {
     String lcdCaption;
     /** Screws on both sides of the brand plate. */
     boolean brandScrews;
+    /** In landscape, drop the brand row (and its screws) to give the LCD more height. */
+    boolean brandHiddenLandscape;
+    /**
+     * The status row is a full-width plate across the top of the panel: LEDs and
+     * connection state, the firmware version, then the gear.
+     */
+    boolean topBanner;
+    /**
+     * In landscape, LEDs, status, brand, version and gear share one row, and the model
+     * name moves to a stencil placard above the LCD (with another above the keypad).
+     */
+    boolean mergedRowLandscape;
+    String lcdPlacard;
+    String keypadPlacard;
+    /** LEDs set in black rings, dimmed in their ring when off. */
+    boolean ledRings;
     /** The LCD caption sits on a horizontal step in the faceplate. */
     boolean lcdCaptionBand;
     /** Background of the black boxes the side keys and the keypad sit in (0 = none). */
@@ -139,10 +155,10 @@ final class Skin {
         HANDHELD.panelInsetX = 10;
         HANDHELD.screws = true;
         HANDHELD.hexScrews = true;
-        HANDHELD.lcdCaption = "UHF/VHF Transceiver";
         HANDHELD.lcdTheme = 0; // white backlight
         HANDHELD.brandScrews = true;
-        HANDHELD.lcdCaptionBand = true;
+        HANDHELD.brandHiddenLandscape = true;
+        HANDHELD.topBanner = true;
         DESK.keyFlat = true;
         DESK.keyHighlight = 0x18FFFFFF;
         DESK.keyPrintScale = 0.84f;
@@ -172,7 +188,11 @@ final class Skin {
         COCKPIT.keyAnnunciator = true;
         COCKPIT.keyLit = 0xFFB8641A;
         COCKPIT.keyHighlight = 0x1CFFFFFF;
-        COCKPIT.keyPrintScale = 0.78f;
+        COCKPIT.keyPrintScale = 1.0f;
+        COCKPIT.mergedRowLandscape = true;
+        COCKPIT.lcdPlacard = "COM \u00B7 UV-K5";
+        COCKPIT.keypadPlacard = "KEYPAD";
+        COCKPIT.ledRings = true;
         COCKPIT.panelGradient = new int[]{0xFF7AA28E, 0xFF678F7B, 0xFF587E6B};
         COCKPIT.model = "UV-K5";
         COCKPIT.caption = "VHF/UHF COMM";
