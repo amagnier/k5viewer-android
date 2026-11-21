@@ -517,8 +517,10 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.panelGradient);
             panel.setCornerRadius(dp(skin.bodyRadiusDp - 4));
             panel.setStroke(dp(1), 0xFF0E0F10);
-            LayerDrawable face = new LayerDrawable(new Drawable[]{bodyBg, panel});
-            face.setLayerInset(1, dp(5), dp(5), dp(5), dp(5));
+            LayerDrawable face = skin.screws
+                    ? new LayerDrawable(new Drawable[]{bodyBg, panel, new Screws(dp(7), dp(3))})
+                    : new LayerDrawable(new Drawable[]{bodyBg, panel});
+            for (int i = 1; i < face.getNumberOfLayers(); i++) face.setLayerInset(i, dp(5), dp(5), dp(5), dp(5));
             body.setBackground(face);
         }
 
@@ -546,10 +548,12 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         caption.setVisibility(skin.caption != null ? View.VISIBLE : View.GONE);
         caption.setText(skin.caption);
         caption.setTextColor(skin.statusText);
-        GradientDrawable plate = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF2C2E32, 0xFF242629});
+        GradientDrawable plate = skin.brandBg != 0
+                ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{skin.brandBg, skin.brandBg})
+                : new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2C2E32, 0xFF242629});
         plate.setCornerRadius(dp(3));
-        plate.setStroke(dp(1), 0xFF0E0F10);
+        plate.setStroke(dp(1), skin.brandStroke != 0 ? skin.brandStroke : 0xFF0E0F10);
+        if (skin.brandBg != 0) caption.setTextColor(skin.brandText);
         caption.setBackground(plate);
 
         GradientDrawable bezelBg = new GradientDrawable();
@@ -561,18 +565,38 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             bezel.setPadding(dp(10), dp(10), dp(10), dp(10));
         } else {
             // Thick black bezel with a grey rim, and a dark ring around the glass
-            bezelBg.setCornerRadius(dp(14));
+            int pad = skin.screws ? dp(16) : dp(12);
+            bezelBg.setCornerRadius(skin.screws ? dp(6) : dp(14));
             bezelBg.setStroke(dp(1), skin.bezelStroke);
             GradientDrawable glassRing = new GradientDrawable();
             glassRing.setCornerRadius(dp(4));
             glassRing.setStroke(dp(2), 0xFF2A2C30);
-            LayerDrawable frame = new LayerDrawable(new Drawable[]{bezelBg, glassRing});
-            int ring = dp(12) - dp(3);
+            LayerDrawable frame = skin.screws
+                    ? new LayerDrawable(new Drawable[]{bezelBg, glassRing, new Screws(dp(8), dp(3))})
+                    : new LayerDrawable(new Drawable[]{bezelBg, glassRing});
+            int ring = pad - dp(3);
             frame.setLayerInset(1, ring, ring, ring, ring);
             bezel.setBackground(frame);
-            bezel.setPadding(dp(12), dp(12), dp(12), dp(12));
+            bezel.setPadding(pad, pad, pad, pad);
         }
         if (skin.lcdTheme >= 0) lcd.setTheme(skin.lcdTheme);
+
+        // Key modules: black avionics-style boxes around the side keys and the keypad
+        for (View m : new View[]{sideKeys, keypad}) {
+            if (skin.moduleBg == 0) {
+                m.setBackground(null);
+                m.setPadding(0, 0, 0, 0);
+                continue;
+            }
+            GradientDrawable box = new GradientDrawable();
+            box.setColor(skin.moduleBg);
+            box.setCornerRadius(dp(5));
+            box.setStroke(dp(1), skin.bezelStroke);
+            int pad = m == keypad ? dp(14) : dp(5);
+            m.setBackground(m == keypad
+                    ? new LayerDrawable(new Drawable[]{box, new Screws(dp(7), dp(2.5f))}) : box);
+            m.setPadding(pad, m == keypad ? dp(10) : dp(3), pad, m == keypad ? dp(10) : dp(3));
+        }
 
         for (KeyButton k : keys) k.setSkin(skin);
     }

@@ -20,6 +20,7 @@ final class LcdView extends View {
     private static final int CELLS_H = H + 2 * MARGIN;
 
     static final int THEME_AMBER = 1;
+    static final int THEME_DARK = 3;
 
     // {background, pixel} pairs
     private static final int[][] THEMES = {

@@ -49,6 +49,10 @@ final class Skin {
     int lcdTheme = -1;
     /** Engraved lines between the faceplate sections. */
     boolean grooves;
+    /** Screw heads in the corners of the panel, the LCD bezel and the key modules. */
+    boolean screws;
+    /** Background of the black boxes the side keys and the keypad sit in (0 = none). */
+    int moduleBg;
 
     private Skin(String id, String title, int[] bodyGradient, int bodyStroke, float bodyRadiusDp,
                  int statusText, int icon,
@@ -111,7 +115,28 @@ final class Skin {
         DESK.grooves = true;
     }
 
-    static final Skin[] ALL = {HANDHELD, DESK};
+    /** An aircraft instrument panel: cockpit green, black avionics boxes, white and amber print. */
+    static final Skin COCKPIT = new Skin("cockpit", "Cockpit",
+            new int[]{0xFF2C333B, 0xFF1C2127, 0xFF14171B}, 0xFF07080A, 22,
+            0xFF16201B, 0xFF16201B,
+            0xFFF2F2F0, 0xFF0D0E0F, 0xFF3A3D40, false,
+            0xFF0B0C0D, 0xFF2E3135,
+            0xFF151618, 0xFF2C2E31, 0xFF0D0E0F, 0xFF040404, 0xFF46494D,
+            0xFFF4F4F2, 0xFFF2C14E, 0.12f, false, true);
+
+    static {
+        COCKPIT.keyFlat = true;
+        COCKPIT.keyHighlight = 0x22FFFFFF;
+        COCKPIT.keyPrintScale = 0.78f;
+        COCKPIT.panelGradient = new int[]{0xFF7AA28E, 0xFF678F7B, 0xFF587E6B};
+        COCKPIT.model = "UV-K5";
+        COCKPIT.caption = "VHF/UHF COMM";
+        COCKPIT.lcdTheme = LcdView.THEME_DARK;
+        COCKPIT.screws = true;
+        COCKPIT.moduleBg = 0xFF0F1011;
+    }
+
+    static final Skin[] ALL = {HANDHELD, DESK, COCKPIT};
 
     static Skin byId(String id) {
         for (Skin s : ALL) if (s.id.equals(id)) return s;
