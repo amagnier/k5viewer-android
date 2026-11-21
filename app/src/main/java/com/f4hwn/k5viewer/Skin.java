@@ -51,6 +51,18 @@ final class Skin {
     boolean grooves;
     /** Screw heads in the corners of the panel, the LCD bezel and the key modules. */
     boolean screws;
+    /** Hex socket screws instead of slotted ones. */
+    boolean hexScrews;
+    /** Screws on the LCD bezel and the keypad module too. */
+    boolean bezelScrews;
+    /** Width of the outer frame around the inner panel (sides, top and bottom). */
+    float panelInsetX = 5, panelInsetY = 5;
+    /** Small print under the LCD, right-aligned (null = none). */
+    String lcdCaption;
+    /** Screws on both sides of the brand plate. */
+    boolean brandScrews;
+    /** The LCD caption sits on a horizontal step in the faceplate. */
+    boolean lcdCaptionBand;
     /** Background of the black boxes the side keys and the keypad sit in (0 = none). */
     int moduleBg;
 
@@ -85,14 +97,14 @@ final class Skin {
         this.keyStacked = keyStacked;
     }
 
-    /** The UV-K1 / K5 V3 handheld: rounded grey body, black caps, cyan print. */
+    /** The UV-K1 / K5 V3 handheld: gunmetal faceplate between rubber grips, glossy black keys, white print. */
     static final Skin HANDHELD = new Skin("handheld", "Handheld",
-            new int[]{0xFF34383D, 0xFF25282C, 0xFF1A1C1F}, 0xFF4A5057, 28,
-            0xFFAEB8C2, 0xFF8E99A4,
-            0xFFC9CED4, 0xFF111315, 0, true,
-            0xFF15191D, 0,
-            0xFF16181B, 0xFF16181B, 0xFF2B3036, 0xFF050607, 0,
-            0xFF3BB8F0, 0xFF3BB8F0, 0.34f, true, false);
+            new int[]{0xFF2A2B2D, 0xFF1D1E20, 0xFF151617}, 0xFF0A0A0B, 28,
+            0xFFE4E3DF, 0xFFE4E3DF,
+            0xFFF6F6F4, 0xFF0C0D0E, 0xFF2E3032, true,
+            0xFF070808, 0xFF3A3B3D,
+            0xFF111214, 0xFF2C2E31, 0xFF26282B, 0xFF040405, 0xFF3C3E41,
+            0xFFF6F6F4, 0xFFF6F6F4, 0.30f, false, false);
 
     /** A base-station transceiver: matte black faceplate, flat square keys, white print. */
     static final Skin DESK = new Skin("desk", "Desk transceiver",
@@ -105,6 +117,15 @@ final class Skin {
 
     static {
         HANDHELD.keyPrintScale = 0.85f;
+        HANDHELD.keyHighlight = 0x26FFFFFF;
+        HANDHELD.panelGradient = new int[]{0xFF7C7A75, 0xFF67655F, 0xFF57554F};
+        HANDHELD.panelInsetX = 10;
+        HANDHELD.screws = true;
+        HANDHELD.hexScrews = true;
+        HANDHELD.lcdCaption = "UHF/VHF Transceiver";
+        HANDHELD.lcdTheme = 0; // white backlight
+        HANDHELD.brandScrews = true;
+        HANDHELD.lcdCaptionBand = true;
         DESK.keyFlat = true;
         DESK.keyHighlight = 0x30FFFFFF;
         DESK.keyPrintScale = 0.78f;
@@ -133,6 +154,7 @@ final class Skin {
         COCKPIT.caption = "VHF/UHF COMM";
         COCKPIT.lcdTheme = LcdView.THEME_DARK;
         COCKPIT.screws = true;
+        COCKPIT.bezelScrews = true;
         COCKPIT.moduleBg = 0xFF0F1011;
     }
 

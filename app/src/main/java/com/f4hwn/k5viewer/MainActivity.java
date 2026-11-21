@@ -78,6 +78,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private TextView brandName;
     private TextView model;
     private TextView caption;
+    private TextView lcdCaption;
+    private final List<View> brandScrews = new ArrayList<>();
     private View brandSpacer;
     private Groove groove;
     private View bezel;
@@ -280,6 +282,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
         body = new LinearLayout(this);
         body.setPadding(dp(16), dp(12), dp(16), dp(16));
+        // the caption band reaches into the padding, out to the panel edges
+        body.setClipToPadding(false);
         FrameLayout.LayoutParams bodyLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
         bodyLp.setMargins(dp(10), dp(8), dp(10), dp(8));
@@ -316,7 +320,16 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         brandName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         brandName.setLetterSpacing(0.08f);
         brandName.setGravity(Gravity.CENTER);
-        brand.addView(brandName);
+        // Brand plate between two screws (shown by skins that want them)
+        for (int i = 0; i < 2; i++) {
+            View screw = new View(this);
+            screw.setBackground(Screws.single(dp(6), true, i == 0 ? 0 : 2));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(16), dp(16));
+            lp.setMargins(i == 0 ? 0 : dp(28), 0, i == 0 ? dp(28) : 0, 0);
+            brand.addView(screw, lp);
+            brandScrews.add(screw);
+        }
+        brand.addView(brandName, 1);
         model = new TextView(this);
         model.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         model.setLetterSpacing(0.12f);
@@ -330,6 +343,12 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         caption.setLetterSpacing(0.1f);
         caption.setPadding(dp(10), dp(3), dp(10), dp(3));
         brand.addView(caption);
+
+        lcdCaption = new TextView(this);
+        lcdCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        lcdCaption.setGravity(Gravity.END);
+        lcdCaption.setTypeface(Typeface.create(Typeface.SERIF, Typeface.NORMAL));
+        lcdCaption.setPadding(0, dp(4), dp(4), 0);
 
         groove = new Groove(this);
 
@@ -399,7 +418,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private void arrange(Mode newMode) {
         if (newMode == mode) return;
         mode = newMode;
-        for (View v : new View[]{header, brand, bezel, sideKeys, groove, keypad}) {
+        for (View v : new View[]{header, brand, bezel, lcdCaption, sideKeys, groove, keypad}) {
             if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         }
         body.removeAllViews();
@@ -427,6 +446,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             body.addView(header);
             body.addView(brand, brandLp);
             body.addView(bezel, matchWidth());
+            body.addView(lcdCaption, captionLp(false));
             body.addView(sideKeys, sideLp);
             LinearLayout.LayoutParams grooveLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2));
             grooveLp.setMargins(0, dp(8), 0, dp(6));
@@ -445,6 +465,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         lcdSlot.addView(bezel, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         left.addView(lcdSlot, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        left.addView(lcdCaption, captionLp(true));
         left.addView(sideKeys, sideLp);
         body.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.15f));
 
@@ -508,6 +529,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private void applySkin() {
         GradientDrawable bodyBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.bodyGradient);
         bodyBg.setCornerRadius(dp(skin.bodyRadiusDp));
+        // Room for the big screws under the keypad
+        body.setPadding(dp(16), dp(12), dp(16), dp(skin.hexScrews ? 34 : 16));
         if (skin.panelGradient == null) {
             bodyBg.setStroke(dp(3), skin.bodyStroke);
             body.setBackground(bodyBg);
@@ -518,9 +541,14 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             panel.setCornerRadius(dp(skin.bodyRadiusDp - 4));
             panel.setStroke(dp(1), 0xFF0E0F10);
             LayerDrawable face = skin.screws
-                    ? new LayerDrawable(new Drawable[]{bodyBg, panel, new Screws(dp(7), dp(3))})
+                    ? new LayerDrawable(new Drawable[]{bodyBg, panel,
+                            skin.hexScrews
+                                    // handheld: just the two at the bottom; the brand plate has its own
+                                    ? new Screws(0, dp(5.5f), true).bottomOnly(dp(26), dp(15))
+                                    : new Screws(dp(7), dp(3))})
                     : new LayerDrawable(new Drawable[]{bodyBg, panel});
-            for (int i = 1; i < face.getNumberOfLayers(); i++) face.setLayerInset(i, dp(5), dp(5), dp(5), dp(5));
+            int ix = dp(skin.panelInsetX), iy = dp(skin.panelInsetY);
+            for (int i = 1; i < face.getNumberOfLayers(); i++) face.setLayerInset(i, ix, iy, ix, iy);
             body.setBackground(face);
         }
 
@@ -543,6 +571,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         model.setVisibility(skin.model != null ? View.VISIBLE : View.GONE);
         // A weighted spacer would stretch the row to the full width
         brandSpacer.setVisibility(skin.model != null ? View.VISIBLE : View.GONE);
+        for (View screw : brandScrews) screw.setVisibility(skin.brandScrews ? View.VISIBLE : View.GONE);
         model.setText(skin.model);
         model.setTextColor(skin.statusText);
         caption.setVisibility(skin.caption != null ? View.VISIBLE : View.GONE);
@@ -565,13 +594,13 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             bezel.setPadding(dp(10), dp(10), dp(10), dp(10));
         } else {
             // Thick black bezel with a grey rim, and a dark ring around the glass
-            int pad = skin.screws ? dp(16) : dp(12);
-            bezelBg.setCornerRadius(skin.screws ? dp(6) : dp(14));
+            int pad = skin.bezelScrews ? dp(16) : dp(12);
+            bezelBg.setCornerRadius(skin.bezelScrews ? dp(6) : dp(14));
             bezelBg.setStroke(dp(1), skin.bezelStroke);
             GradientDrawable glassRing = new GradientDrawable();
             glassRing.setCornerRadius(dp(4));
             glassRing.setStroke(dp(2), 0xFF2A2C30);
-            LayerDrawable frame = skin.screws
+            LayerDrawable frame = skin.bezelScrews
                     ? new LayerDrawable(new Drawable[]{bezelBg, glassRing, new Screws(dp(8), dp(3))})
                     : new LayerDrawable(new Drawable[]{bezelBg, glassRing});
             int ring = pad - dp(3);
@@ -580,6 +609,16 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             bezel.setPadding(pad, pad, pad, pad);
         }
         if (skin.lcdTheme >= 0) lcd.setTheme(skin.lcdTheme);
+        lcdCaption.setVisibility(skin.lcdCaption != null ? View.VISIBLE : View.GONE);
+        lcdCaption.setText(skin.lcdCaption);
+        lcdCaption.setTextColor(skin.statusText);
+        if (skin.lcdCaptionBand) {
+            lcdCaption.setBackground(captionBand());
+            lcdCaption.setPadding(0, dp(5), dp(10), dp(6));
+        } else {
+            lcdCaption.setBackground(null);
+            lcdCaption.setPadding(0, dp(4), dp(4), 0);
+        }
 
         // Key modules: black avionics-style boxes around the side keys and the keypad
         for (View m : new View[]{sideKeys, keypad}) {
@@ -599,6 +638,45 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
 
         for (KeyButton k : keys) k.setSkin(skin);
+    }
+
+    /**
+     * The caption row. On a band it reaches the inner panel's edges (the body padding
+     * minus the frame width), except on the right in landscape where the keypad follows.
+     */
+    private LinearLayout.LayoutParams captionLp(boolean landscape) {
+        LinearLayout.LayoutParams lp = matchWidth();
+        if (skin.lcdCaptionBand) {
+            int out = dp(16) - dp(skin.panelInsetX);
+            lp.setMargins(-out, dp(8), landscape ? 0 : -out, 0);
+        }
+        return lp;
+    }
+
+    /**
+     * A step in the faceplate: the raised upper part ends in a lit edge, slopes down
+     * across the band, and casts a shadow onto the lower part.
+     */
+    private Drawable captionBand() {
+        GradientDrawable slope = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF8E8C86, 0xFF75736D, 0xFF5E5C57});
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(0x66FFFFFF);
+        GradientDrawable shadow = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xB0000000, 0x00000000});
+        GradientDrawable topShade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x50000000, 0x00000000});
+        LayerDrawable band = new LayerDrawable(new Drawable[]{slope, topShade, edge, shadow});
+        // a soft shade just under the LCD bezel, then the lit edge of the step
+        band.setLayerGravity(1, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+        band.setLayerHeight(1, dp(3));
+        band.setLayerGravity(2, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+        band.setLayerHeight(2, dp(1));
+        band.setLayerInsetTop(2, dp(3));
+        // the shadow cast on the lower plate, just below the band
+        band.setLayerGravity(3, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
+        band.setLayerHeight(3, dp(3));
+        return band;
     }
 
     /** An engraved line: dark on one side, light on the other, along its longer side. */
