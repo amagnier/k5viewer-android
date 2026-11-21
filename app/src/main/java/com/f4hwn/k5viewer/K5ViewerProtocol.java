@@ -15,6 +15,11 @@ package com.f4hwn.k5viewer;
  *   screen. Chunk i covers frame bytes i*8 .. i*8+7, and the frame is a
  *   row-major 128x64 bitmap (16 bytes per row, bit 0 = leftmost pixel,
  *   1 = dark pixel). Other types (RF log) are skipped by length.
+ *
+ * Firmware version, through the radio's standard serial protocol (App/app/uart.c):
+ *   AB CD lenL lenH body[len] crcL crcH DC BA, body and CRC XORed with OBFUSCATION.
+ *   Host sends 0x0514 (session timestamp), radio answers 0x0515 whose first
+ *   16 bytes are the NUL-padded version string, e.g. "F4HWN v6.2.0".
  */
 final class K5ViewerProtocol {
 
@@ -40,22 +45,63 @@ final class K5ViewerProtocol {
     private static final int TYPE_DIFF = 0x02;
     private static final int MAX_PAYLOAD = 4096;
 
+    private static final int CMD_VERSION = 0x0514;
+    private static final int REPLY_VERSION = 0x0515;
+    private static final int VERSION_LEN = 16;
+    private static final int MAX_REPLY = 256;
+    private static final byte[] OBFUSCATION = {
+            0x16, 0x6C, 0x14, (byte) 0xE6, 0x2E, (byte) 0x91, 0x0D, 0x40,
+            0x21, 0x35, (byte) 0xD5, 0x40, 0x13, 0x03, (byte) 0xE9, (byte) 0x80};
+
     static final byte[] KEEPALIVE = {0x55, (byte) 0xAA, 0x00, 0x00};
 
     static byte[] keyPacket(int key, boolean longPress) {
         return new byte[]{(byte) 0xAA, 0x55, (byte) (longPress ? 0x04 : 0x03), (byte) key};
     }
 
+    /** Asks the radio for its firmware version (answered through {@link Listener#onVersion}). */
+    static byte[] versionRequest() {
+        int ts = (int) System.currentTimeMillis();
+        byte[] body = {(byte) CMD_VERSION, (byte) (CMD_VERSION >> 8), 4, 0,
+                (byte) ts, (byte) (ts >> 8), (byte) (ts >> 16), (byte) (ts >> 24)};
+        int crc = crc16(body, body.length);
+        byte[] out = new byte[4 + body.length + 4];
+        out[0] = (byte) 0xAB;
+        out[1] = (byte) 0xCD;
+        out[2] = (byte) body.length;
+        out[3] = 0;
+        for (int i = 0; i < body.length + 2; i++) {
+            int b = i < body.length ? body[i] : i == body.length ? crc : crc >> 8;
+            out[4 + i] = (byte) (b ^ OBFUSCATION[i % 16]);
+        }
+        out[out.length - 2] = (byte) 0xDC;
+        out[out.length - 1] = (byte) 0xBA;
+        return out;
+    }
+
+    private static int crc16(byte[] data, int len) {
+        int crc = 0;
+        for (int i = 0; i < len; i++) {
+            crc ^= (data[i] & 0xFF) << 8;
+            for (int j = 0; j < 8; j++) crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1;
+        }
+        return crc & 0xFFFF;
+    }
+
     interface Listener {
         /** Called on the reader thread with the full, up-to-date frame. */
         void onFrame(byte[] frame, int flags);
+
+        /** Called on the reader thread with the radio's firmware version string. */
+        void onVersion(String version);
     }
 
-    private enum State { IDLE, SYNC, TYPE, LEN_HI, LEN_LO, PAYLOAD }
+    private enum State { IDLE, SYNC, TYPE, LEN_HI, LEN_LO, PAYLOAD, CMD_SYNC, CMD_LEN_LO, CMD_LEN_HI, CMD_BODY }
 
     private final Listener listener;
     private final byte[] frame = new byte[FRAME_SIZE];
     private final byte[] payload = new byte[MAX_PAYLOAD];
+    private final byte[] reply = new byte[MAX_REPLY + 4];
 
     private State state = State.IDLE;
     private int lastByte = -1;
@@ -82,7 +128,26 @@ final class K5ViewerProtocol {
                     // The marker byte right before the header carries the state flags
                     pendingFlags = (lastByte & 0xF8) == 0xF0 ? lastByte & 0x07 : flags;
                     state = State.SYNC;
+                } else if (b == 0xAB) {
+                    state = State.CMD_SYNC;
                 }
+                break;
+            case CMD_SYNC:
+                state = b == 0xCD ? State.CMD_LEN_LO : (b == 0xAB ? State.CMD_SYNC : State.IDLE);
+                break;
+            case CMD_LEN_LO:
+                len = b;
+                state = State.CMD_LEN_HI;
+                break;
+            case CMD_LEN_HI:
+                len |= b << 8;
+                pos = 0;
+                // body, CRC and the DC BA footer
+                state = len >= 4 && len <= MAX_REPLY ? State.CMD_BODY : State.IDLE;
+                break;
+            case CMD_BODY:
+                reply[pos++] = (byte) b;
+                if (pos == len + 4) finishReply();
                 break;
             case SYNC:
                 state = b == 0x55 ? State.TYPE : (b == 0xAA ? State.SYNC : State.IDLE);
@@ -112,6 +177,21 @@ final class K5ViewerProtocol {
                 break;
         }
         lastByte = b;
+    }
+
+    private void finishReply() {
+        state = State.IDLE;
+        if ((reply[len + 2] & 0xFF) != 0xDC || (reply[len + 3] & 0xFF) != 0xBA) return;
+        for (int i = 0; i < len + 2; i++) reply[i] ^= OBFUSCATION[i % 16];
+        int crc = (reply[len] & 0xFF) | (reply[len + 1] & 0xFF) << 8;
+        // The firmware sends 0xFFFF in place of a CRC, so only check a real one
+        if (crc != 0xFFFF && crc != crc16(reply, len)) return;
+        int id = (reply[0] & 0xFF) | (reply[1] & 0xFF) << 8;
+        if (id != REPLY_VERSION || len < 4 + VERSION_LEN) return;
+        int n = 0;
+        while (n < VERSION_LEN && reply[4 + n] != 0) n++;
+        String version = new String(reply, 4, n, java.nio.charset.StandardCharsets.US_ASCII).trim();
+        if (!version.isEmpty()) listener.onVersion(version);
     }
 
     private void finishPacket() {

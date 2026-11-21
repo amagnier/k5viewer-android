@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -48,6 +49,7 @@ final class KeyButton extends View {
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final RectF tmp = new RectF();
+    private final RectF window = new RectF();
     private final Path path = new Path();
 
     private Skin skin = Skin.HANDHELD;
@@ -55,6 +57,8 @@ final class KeyButton extends View {
     /** Extra scale for this key's main label (e.g. the wide, short side keys). */
     private float labelScale = 1f;
     private boolean longSent;
+    /** Wider than tall: thinner side margins so the key fills its cell's width. */
+    private boolean wide;
 
     private final Runnable longPress = () -> {
         longSent = true;
@@ -92,6 +96,11 @@ final class KeyButton extends View {
         setSkin(Skin.HANDHELD);
     }
 
+    void setWide(boolean wide) {
+        this.wide = wide;
+        invalidate();
+    }
+
     void setLabelScale(float scale) {
         labelScale = scale;
         invalidate();
@@ -107,12 +116,22 @@ final class KeyButton extends View {
         if (skin.keyStacked) {
             // medium-weight print, like silk-screened panel keys
             Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-            mainPaint.setTypeface(medium);
-            subPaint.setTypeface(medium);
+            mainPaint.setTypeface(skin.keyBoldPrint ? bold : medium);
+            subPaint.setTypeface(skin.keyBoldPrint ? bold : medium);
         } else {
             subPaint.setTypeface(bold);
         }
         strokePaint.setColor(skin.keyPrint);
+        if (skin.keyAnnunciator) {
+            // the legend glows through the smoked glass
+            float glow = getResources().getDisplayMetrics().density * 2.5f;
+            int halo = (skin.keyPrint & 0x00FFFFFF) | 0x99000000;
+            mainPaint.setShadowLayer(glow, 0, 0, halo);
+            subPaint.setShadowLayer(glow, 0, 0, halo);
+        } else {
+            mainPaint.clearShadowLayer();
+            subPaint.clearShadowLayer();
+        }
         invalidate();
     }
 
@@ -149,11 +168,16 @@ final class KeyButton extends View {
     protected void onDraw(Canvas canvas) {
         float w = getWidth();
         float h = getHeight();
+        if (skin.keyAnnunciator) {
+            drawAnnunciator(canvas, w, h);
+            return;
+        }
         // unit: thickness of the rim, ring and edges; margin: free space around the key
         float unit = Math.min(w, h) * 0.07f;
         float margin = Math.min(w, h) * 0.12f;
         float drop = skin.keyFlat ? 0 : unit * 0.6f;
-        rect.set(margin, margin, w - margin, h - margin - drop);
+        float marginX = wide ? Math.min(w, h) * 0.04f : margin;
+        rect.set(marginX, margin, w - marginX, h - margin - drop);
         float r = rect.height() * skin.keyRadius;
 
         capPaint.setShader(null);
@@ -202,6 +226,70 @@ final class KeyButton extends View {
         }
 
         drawPrint(canvas, rect);
+    }
+
+    /**
+     * Cockpit annunciator push-button: a thick black frame with a grey outer edge,
+     * a smoked glass window inside, and an amber legend. Pressed, the lamp behind
+     * the glass comes on and the legend brightens.
+     */
+    private void drawAnnunciator(Canvas canvas, float w, float h) {
+        float min = Math.min(w, h);
+        float margin = min * 0.05f;
+        float frame = min * 0.13f;
+        rect.set(margin, margin, w - margin, h - margin);
+        float r = min * skin.keyRadius;
+
+        // frame: black, a touch lighter at the top, with a thin grey outer edge
+        capPaint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
+                0xFF1C1D1F, skin.keyRim, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, r, r, capPaint);
+        capPaint.setShader(null);
+        strokePaint.setColor(skin.keyEdge);
+        strokePaint.setStrokeWidth(Math.max(1.5f, min * 0.025f));
+        canvas.drawRoundRect(rect, r, r, strokePaint);
+
+        // the window; pressed keys sink a little into the frame
+        float in = frame + (pressed ? min * 0.012f : 0);
+        tmp.set(rect.left + in, rect.top + in, rect.right - in, rect.bottom - in);
+        float wr = r * 0.5f;
+        if (pressed) {
+            capPaint.setShader(new RadialGradient(tmp.centerX(), tmp.centerY(),
+                    Math.max(tmp.width(), tmp.height()) * 0.6f,
+                    skin.keyLit, skin.keyCapPressed, Shader.TileMode.CLAMP));
+        } else {
+            capPaint.setShader(new LinearGradient(0, tmp.top, 0, tmp.bottom,
+                    skin.keyCapTop, skin.keyCap, Shader.TileMode.CLAMP));
+        }
+        canvas.drawRoundRect(tmp, wr, wr, capPaint);
+        capPaint.setShader(null);
+
+        // recess: dark line where the glass meets the frame
+        strokePaint.setColor(0xFF000000);
+        strokePaint.setStrokeWidth(Math.max(1.5f, min * 0.03f));
+        canvas.drawRoundRect(tmp, wr, wr, strokePaint);
+
+        // glass reflection across the upper half
+        if (skin.keyHighlight != 0) {
+            capPaint.setShader(new LinearGradient(0, tmp.top, 0, tmp.centerY(),
+                    skin.keyHighlight, 0, Shader.TileMode.CLAMP));
+            canvas.drawRect(tmp.left + 1, tmp.top + 1, tmp.right - 1, tmp.centerY(), capPaint);
+            capPaint.setShader(null);
+        }
+        strokePaint.setColor(skin.keyPrint);
+
+        window.set(tmp); // drawPrint reuses tmp
+        if (pressed) {
+            mainPaint.setColor(0xFFFFE6B0);
+            subPaint.setColor(0xFFFFD890);
+            strokePaint.setColor(0xFFFFE6B0);
+        }
+        drawPrint(canvas, window);
+        if (pressed) {
+            mainPaint.setColor(skin.keyPrint);
+            subPaint.setColor(skin.keySubPrint);
+            strokePaint.setColor(skin.keyPrint);
+        }
     }
 
     /** Lays out main label, sub-label and badge as one centered group. */
@@ -280,6 +368,7 @@ final class KeyButton extends View {
     /** Main label above a small sub-label, badge in the top-right corner. */
     private void drawStacked(Canvas canvas, RectF cap, float h, boolean glyph, boolean lock) {
         String sub = lock ? "#" : String.join(subLines.length > 1 && subLines[0].endsWith("/") ? "" : " ", subLines);
+        if (skin.keySubCaps) sub = sub.toUpperCase(java.util.Locale.ROOT);
         boolean hasSub = !sub.isEmpty();
         float ps = skin.keyPrintScale;
         mainPaint.setTextSize(h * ps * (label.length() == 1 ? 0.50f : 0.40f) * labelScale);

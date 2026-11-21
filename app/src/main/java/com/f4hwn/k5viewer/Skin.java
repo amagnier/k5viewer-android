@@ -36,6 +36,23 @@ final class Skin {
     final boolean keyStacked;
     /** Flat panel keys: a dark ring around the key instead of a drop shadow below. */
     boolean keyFlat;
+    /**
+     * Annunciator push-buttons: a thick black frame around a smoked glass window
+     * with a glowing legend; the window lights up while pressed.
+     */
+    boolean keyAnnunciator;
+    /** Glow behind the window of a pressed annunciator key. */
+    int keyLit;
+    /** In landscape, a narrower keypad column (larger LCD) with keys filling their cell width. */
+    boolean keyLandscapeWide;
+    /** In landscape, a speaker grille with MIC / PHONES sockets left of the LCD. */
+    boolean speakerPanel;
+    /** Keep the brand-row layout of a model, but don't print the model name. */
+    boolean modelHidden;
+    /** Bold print instead of the medium-weight stacked print. */
+    boolean keyBoldPrint;
+    /** Stacked sub-labels printed in capitals ("BAND" instead of "Band"). */
+    boolean keySubCaps;
     /** Light reflection along the top edge of the cap (0 = none). */
     int keyHighlight;
     /** Print size relative to the stacked layout default. */
@@ -106,14 +123,14 @@ final class Skin {
             0xFF111214, 0xFF2C2E31, 0xFF26282B, 0xFF040405, 0xFF3C3E41,
             0xFFF6F6F4, 0xFFF6F6F4, 0.30f, false, false);
 
-    /** A base-station transceiver: matte black faceplate, flat square keys, white print. */
+    /** A base-station transceiver: matte black faceplate, rounded charcoal keys with a light edge, bold white print. */
     static final Skin DESK = new Skin("desk", "Desk transceiver",
             new int[]{0xFF4A4D52, 0xFF35373B, 0xFF282A2D}, 0xFF0C0D0E, 14,
             0xFFB4B8BD, 0xFFB4B8BD,
             0xFFF2F3F4, 0, 0, false,
             0xFF060707, 0xFF55595F,
-            0xFF222428, 0xFF3B3E43, 0xFF1B1D20, 0xFF08090A, 0xFF686C72,
-            0xFFF4F5F6, 0xFFF4F5F6, 0.20f, false, true);
+            0xFF1C1E21, 0xFF34373B, 0xFF16181A, 0xFF050606, 0xFF5E6268,
+            0xFFF6F7F8, 0xFFD2D5D9, 0.26f, false, true);
 
     static {
         HANDHELD.keyPrintScale = 0.85f;
@@ -127,27 +144,34 @@ final class Skin {
         HANDHELD.brandScrews = true;
         HANDHELD.lcdCaptionBand = true;
         DESK.keyFlat = true;
-        DESK.keyHighlight = 0x30FFFFFF;
-        DESK.keyPrintScale = 0.78f;
+        DESK.keyHighlight = 0x18FFFFFF;
+        DESK.keyPrintScale = 0.84f;
+        DESK.keyBoldPrint = true;
+        DESK.keySubCaps = true;
+        DESK.keyLandscapeWide = true;
+        DESK.speakerPanel = true;
         DESK.panelGradient = new int[]{0xFF232528, 0xFF1D1F21, 0xFF18191B};
         DESK.model = "UV-K5";
-        DESK.caption = "VHF/UHF TRANSCEIVER";
+        DESK.caption = "TRANSCEIVER";
+        DESK.modelHidden = true;
         DESK.lcdTheme = LcdView.THEME_AMBER;
         DESK.grooves = true;
     }
 
-    /** An aircraft instrument panel: cockpit green, black avionics boxes, white and amber print. */
+    /** An aircraft instrument panel: cockpit green, black avionics boxes, amber annunciator keys. */
     static final Skin COCKPIT = new Skin("cockpit", "Cockpit",
             new int[]{0xFF2C333B, 0xFF1C2127, 0xFF14171B}, 0xFF07080A, 22,
             0xFF16201B, 0xFF16201B,
             0xFFF2F2F0, 0xFF0D0E0F, 0xFF3A3D40, false,
             0xFF0B0C0D, 0xFF2E3135,
-            0xFF151618, 0xFF2C2E31, 0xFF0D0E0F, 0xFF040404, 0xFF46494D,
-            0xFFF4F4F2, 0xFFF2C14E, 0.12f, false, true);
+            0xFF1A1816, 0xFF221F1C, 0xFF2A1A0A, 0xFF050505, 0xFF3A3C3F,
+            0xFFFFA43A, 0xFFE8892A, 0.06f, false, true);
 
     static {
         COCKPIT.keyFlat = true;
-        COCKPIT.keyHighlight = 0x22FFFFFF;
+        COCKPIT.keyAnnunciator = true;
+        COCKPIT.keyLit = 0xFFB8641A;
+        COCKPIT.keyHighlight = 0x1CFFFFFF;
         COCKPIT.keyPrintScale = 0.78f;
         COCKPIT.panelGradient = new int[]{0xFF7AA28E, 0xFF678F7B, 0xFF587E6B};
         COCKPIT.model = "UV-K5";
