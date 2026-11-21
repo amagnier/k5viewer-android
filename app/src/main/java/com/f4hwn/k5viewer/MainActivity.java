@@ -20,6 +20,7 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
@@ -541,18 +542,25 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             statusGroup.setOrientation(LinearLayout.HORIZONTAL);
             statusGroup.setGravity(Gravity.CENTER_VERTICAL);
             status.setPadding(dp(8), 0, dp(12), 0);
-            brand.addView(statusGroup, 0);
+            // the status takes the free width, and shrinks (ellipsized) before the plates and the gear do
+            status.setSingleLine(true);
+            status.setEllipsize(TextUtils.TruncateAt.END);
+            brand.addView(statusGroup, 0, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         } else if (speaker) {
             // LEDs over the grille, status text wrapping under them if it must
             statusGroup.setOrientation(LinearLayout.VERTICAL);
             statusGroup.setGravity(Gravity.START);
             status.setPadding(0, dp(6), 0, 0);
-            speakerPanel.addView(statusGroup, 0);
+            status.setSingleLine(false);
+            status.setEllipsize(null);
+            speakerPanel.addView(statusGroup, 0, wrap());
         } else {
             statusGroup.setOrientation(LinearLayout.HORIZONTAL);
             statusGroup.setGravity(Gravity.CENTER_VERTICAL);
             status.setPadding(dp(8), 0, 0, 0);
-            header.addView(statusGroup, 0);
+            status.setSingleLine(false);
+            status.setEllipsize(null);
+            header.addView(statusGroup, 0, wrap());
         }
         // Desk landscape: the brand row spans the LCD and the keypad, with the gear at its end
         if (speaker || merged) {
@@ -561,6 +569,9 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         } else {
             header.addView(gear, new LinearLayout.LayoutParams(dp(32), dp(32)));
         }
+        brandSpacer.setVisibility(skin.model != null && !merged ? View.VISIBLE : View.GONE);
+        // a smaller brand plate leaves room for the status in the merged row
+        brandName.setTextSize(TypedValue.COMPLEX_UNIT_SP, merged ? 15 : 18);
         updateFirmware();
         // merged row: the model name is on the LCD placard instead
         model.setVisibility(skin.model != null && !skin.modelHidden && !merged ? View.VISIBLE : View.GONE);
@@ -772,7 +783,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
         model.setVisibility(skin.model != null && !skin.modelHidden ? View.VISIBLE : View.GONE);
         // A weighted spacer would stretch the row to the full width
-        brandSpacer.setVisibility(skin.model != null ? View.VISIBLE : View.GONE);
+        brandSpacer.setVisibility(skin.model != null && !(mode == Mode.LANDSCAPE && skin.mergedRowLandscape) ? View.VISIBLE : View.GONE);
         for (View screw : brandScrews) screw.setVisibility(skin.brandScrews ? View.VISIBLE : View.GONE);
         model.setText(skin.model);
         model.setTextColor(skin.statusText);
