@@ -9,6 +9,22 @@ The app speaks the firmware's existing K5Viewer protocol (`App/k5viewer.c`,
 `App/driver/keyboard.c` in the firmware repo) over the radio's native USB CDC
 port. It needs no firmware changes and no third-party libraries.
 
+## Screenshots
+
+| Portrait | Landscape (rotated left) |
+|---|---|
+| <img src="docs/screenshots/portrait-white-vfo.png" width="200"> | <img src="docs/screenshots/landscape-white-vfo.png" width="440"> |
+
+**LCD only (rotated right):** the screen alone, fullscreen.
+
+<img src="docs/screenshots/lcd-only-white-vfo.png" width="640">
+
+**Backlight colors** (tap the screen to cycle):
+
+| White | Amber | Green | Dark |
+|---|---|---|---|
+| <img src="docs/screenshots/lcd-only-white-vfo.png" width="200"> | <img src="docs/screenshots/lcd-only-amber-vfo.png" width="200"> | <img src="docs/screenshots/lcd-only-green-vfo.png" width="200"> | <img src="docs/screenshots/lcd-only-dark-vfo.png" width="200"> |
+
 ## Requirements
 
 - Firmware built with `ENABLE_FEAT_F4HWN_K5VIEWER` and `ENABLE_USB`. Every
@@ -44,6 +60,11 @@ You can also copy `app-debug.apk` to the phone and open it there.
 | Hold a key for 0.5 s or more | long press (e.g. hold `F` to lock) |
 | Hold ▲ / ▼ | repeated presses |
 | Tap the screen | cycle the backlight color (white, amber, green, dark) |
+| Rotate the phone left (counter-clockwise) | landscape: screen on the left, keypad on the right |
+| Rotate the phone right (clockwise) | LCD only, fullscreen, no keypad |
+
+Rotation follows the phone's auto-rotate setting, so turn auto-rotate on to
+switch layouts.
 
 PTT is not offered: the firmware rejects PTT over serial on purpose, because
 the key release can't be guaranteed.

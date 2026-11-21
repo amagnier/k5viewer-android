@@ -6,24 +6,35 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.display.DisplayManager;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
+import android.view.Display;
 import android.view.Gravity;
+import android.view.Menu;
+import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -35,6 +46,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private static final int RADIO_VENDOR_ID = 0x36b7;
     // The firmware drops the stream after ~15 screen updates without a keepalive
     private static final long KEEPALIVE_MS = 250;
+    private static final String PREF_SKIN = "skin";
 
 
     private UsbManager usbManager;
@@ -55,12 +67,29 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private View ledGreen;
     // Built once and re-arranged on rotation, so the LCD keeps its frame
     // (the radio only sends changed chunks) and the USB link stays open
+    private FrameLayout root;
     private LinearLayout body;
     private View header;
     private View brand;
     private View bezel;
     private View sideKeys;
     private View keypad;
+    private ImageView gear;
+    private final List<KeyButton> keys = new ArrayList<>();
+    private Skin skin;
+
+    private enum Mode { PORTRAIT, LANDSCAPE, LCD_ONLY }
+    private Mode mode;
+
+    // A direct 90° <-> 270° flip keeps the same orientation and size, so it never
+    // reaches onConfigurationChanged: watch the display rotation instead
+    private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int displayId) {}
+        @Override public void onDisplayRemoved(int displayId) {}
+        @Override public void onDisplayChanged(int displayId) {
+            if (displayId == Display.DEFAULT_DISPLAY) arrange(currentMode());
+        }
+    };
 
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
         @Override
@@ -84,6 +113,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         usbManager = (UsbManager) getSystemService(USB_SERVICE);
+        skin = Skin.byId(prefs().getString(PREF_SKIN, Skin.HANDHELD.id));
         setContentView(buildUi());
 
         IntentFilter filter = new IntentFilter();
@@ -92,6 +122,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbReceiver, filter, RECEIVER_NOT_EXPORTED);
         else registerReceiver(usbReceiver, filter);
+
+        ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(displayListener, null);
 
         findAndConnect(getIntent().getParcelableExtra(UsbManager.EXTRA_DEVICE));
     }
@@ -111,6 +143,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     @Override
     protected void onDestroy() {
         unregisterReceiver(usbReceiver);
+        ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(displayListener);
         disconnect();
         io.shutdown();
         super.onDestroy();
@@ -132,7 +165,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
         if (device == null) {
             setStatus("Plug the radio into USB");
-            lcd.clear("NO RADIO");
+            lcd.clear("NO RADIO", true);
             return;
         }
         if (usbManager.hasPermission(device)) {
@@ -180,7 +213,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         if (l != null) io.execute(l::close);
         setStatus("Disconnected");
         setLeds(0);
-        if (lcd != null) lcd.clear("NO RADIO");
+        if (lcd != null) lcd.clear("NO RADIO", true);
     }
 
     private void sendKey(int key, boolean longPress) {
@@ -223,7 +256,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     // ---- UI ----
 
     private View buildUi() {
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -237,11 +270,6 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         });
 
         body = new LinearLayout(this);
-        GradientDrawable bodyBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF34383D, 0xFF25282C, 0xFF1A1C1F});
-        bodyBg.setCornerRadius(dp(28));
-        bodyBg.setStroke(dp(3), 0xFF4A5057);
-        body.setBackground(bodyBg);
         body.setPadding(dp(16), dp(12), dp(16), dp(16));
         FrameLayout.LayoutParams bodyLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
@@ -256,32 +284,31 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         headerRow.addView(ledRed);
         headerRow.addView(ledGreen);
         status = new TextView(this);
-        status.setTextColor(0xFFAEB8C2);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         status.setPadding(dp(8), 0, 0, 0);
-        headerRow.addView(status);
+        headerRow.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        gear = new ImageView(this);
+        gear.setImageResource(R.drawable.ic_gear);
+        gear.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        gear.setPadding(dp(6), dp(6), dp(6), dp(6));
+        gear.setContentDescription("Theme");
+        TypedValue ripple = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true);
+        gear.setBackgroundResource(ripple.resourceId);
+        gear.setOnClickListener(this::showSkinMenu);
+        headerRow.addView(gear, new LinearLayout.LayoutParams(dp(32), dp(32)));
         header = headerRow;
 
         TextView brand = new TextView(this);
         brand.setText("QUANSHENG");
-        brand.setTextColor(0xFFC9CED4);
-        brand.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC));
         brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         brand.setLetterSpacing(0.08f);
         brand.setGravity(Gravity.CENTER);
-        GradientDrawable brandBg = new GradientDrawable();
-        brandBg.setColor(0xFF111315);
-        brandBg.setCornerRadius(dp(6));
-        brand.setBackground(brandBg);
         brand.setPadding(dp(16), dp(2), dp(16), dp(2));
         this.brand = brand;
 
         // LCD inside a dark bezel
         FrameLayout bezel = new FrameLayout(this);
-        GradientDrawable bezelBg = new GradientDrawable();
-        bezelBg.setColor(0xFF15191D);
-        bezelBg.setCornerRadius(dp(12));
-        bezel.setBackground(bezelBg);
         bezel.setPadding(dp(10), dp(10), dp(10), dp(10));
         lcd = new LcdView(this);
         bezel.addView(lcd);
@@ -316,7 +343,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
         keypad = pad;
 
-        arrange(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+        applySkin();
+        arrange(currentMode());
         setLeds(0);
         return root;
     }
@@ -324,15 +352,38 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
-        arrange(config.orientation == Configuration.ORIENTATION_LANDSCAPE);
+        arrange(currentMode());
     }
 
-    /** Portrait: everything stacked. Landscape: screen and side keys left, keypad right. */
-    private void arrange(boolean landscape) {
+    /**
+     * Rotated counter-clockwise (90°): landscape with keypad. Rotated clockwise (270°):
+     * LCD only, fullscreen. Otherwise follow the configuration orientation.
+     */
+    private Mode currentMode() {
+        Display display = Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+        if (display != null && display.getRotation() == Surface.ROTATION_270) return Mode.LCD_ONLY;
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE
+                ? Mode.LANDSCAPE : Mode.PORTRAIT;
+    }
+
+    /** Portrait: everything stacked. Landscape: screen and side keys left, keypad right. LCD only: just the screen. */
+    private void arrange(Mode newMode) {
+        if (newMode == mode) return;
+        mode = newMode;
         for (View v : new View[]{header, brand, bezel, sideKeys, keypad}) {
             if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         }
         body.removeAllViews();
+        setSystemBarsHidden(mode == Mode.LCD_ONLY);
+
+        if (mode == Mode.LCD_ONLY) {
+            body.setVisibility(View.GONE);
+            root.addView(bezel, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            return;
+        }
+        body.setVisibility(View.VISIBLE);
+        boolean landscape = mode == Mode.LANDSCAPE;
 
         LinearLayout.LayoutParams brandLp = wrap();
         brandLp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -368,9 +419,78 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         body.addView(keypad, padLp);
     }
 
+    private void setSystemBarsHidden(boolean hidden) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            if (hidden) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+            } else {
+                c.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(hidden
+                    ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                      | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    : 0);
+        }
+    }
+
     private KeyButton key(int code, String label, String sub, String badge) {
         boolean repeat = code == K5ViewerProtocol.KEY_UP || code == K5ViewerProtocol.KEY_DOWN;
-        return new KeyButton(this, code, label, sub, badge, repeat, this::sendKey);
+        KeyButton k = new KeyButton(this, code, label, sub, badge, repeat, this::sendKey);
+        keys.add(k);
+        return k;
+    }
+
+    // ---- Skins ----
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences("k5viewer", MODE_PRIVATE);
+    }
+
+    private void showSkinMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor, Gravity.END);
+        for (int i = 0; i < Skin.ALL.length; i++) {
+            menu.getMenu().add(Menu.NONE, i, i, Skin.ALL[i].title).setChecked(Skin.ALL[i] == skin);
+        }
+        menu.getMenu().setGroupCheckable(Menu.NONE, true, true);
+        menu.setOnMenuItemClickListener(item -> {
+            skin = Skin.ALL[item.getItemId()];
+            prefs().edit().putString(PREF_SKIN, skin.id).apply();
+            applySkin();
+            return true;
+        });
+        menu.show();
+    }
+
+    private void applySkin() {
+        GradientDrawable bodyBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.bodyGradient);
+        bodyBg.setCornerRadius(dp(skin.bodyRadiusDp));
+        bodyBg.setStroke(dp(3), skin.bodyStroke);
+        body.setBackground(bodyBg);
+
+        status.setTextColor(skin.statusText);
+        gear.setImageTintList(ColorStateList.valueOf(skin.icon));
+
+        TextView brandText = (TextView) brand;
+        brandText.setTextColor(skin.brandText);
+        brandText.setTypeface(Typeface.create(Typeface.SANS_SERIF, skin.brandItalic ? Typeface.BOLD_ITALIC : Typeface.BOLD));
+        GradientDrawable brandBg = new GradientDrawable();
+        brandBg.setColor(skin.brandBg);
+        brandBg.setCornerRadius(dp(6));
+        if (skin.brandStroke != 0) brandBg.setStroke(dp(1), skin.brandStroke);
+        brand.setBackground(brandBg);
+
+        GradientDrawable bezelBg = new GradientDrawable();
+        bezelBg.setColor(skin.bezelBg);
+        bezelBg.setCornerRadius(dp(skin.keyStacked ? 8 : 12));
+        if (skin.bezelStroke != 0) bezelBg.setStroke(dp(2), skin.bezelStroke);
+        bezel.setBackground(bezelBg);
+
+        for (KeyButton k : keys) k.setSkin(skin);
     }
 
     private View led(int color) {

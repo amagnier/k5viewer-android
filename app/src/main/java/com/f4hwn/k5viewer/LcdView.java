@@ -2,7 +2,6 @@ package com.f4hwn.k5viewer;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.view.View;
 
@@ -33,15 +32,14 @@ final class LcdView extends View {
     private final int[] colEdge = new int[W + 1];
     private final int[] rowEdge = new int[H + 1];
     private final Paint pixelPaint = new Paint(); // no anti-aliasing: hard edges
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int theme;
     private boolean hasFrame;
     private String placeholder = "";
+    private boolean usbHint;
 
     LcdView(Context context) {
         super(context);
-        textPaint.setTextAlign(Paint.Align.CENTER);
         setOnClickListener(v -> {
             theme = (theme + 1) % THEMES.length;
             invalidate();
@@ -58,10 +56,16 @@ final class LcdView extends View {
     }
 
     void clear(String message) {
+        clear(message, false);
+    }
+
+    /** @param usbHint also show a USB symbol under the message */
+    void clear(String message, boolean usbHint) {
         synchronized (frame) {
             hasFrame = false;
         }
         placeholder = message;
+        this.usbHint = usbHint;
         invalidate();
     }
 
@@ -96,30 +100,124 @@ final class LcdView extends View {
             show = hasFrame;
             if (show) System.arraycopy(frame, 0, snapshot, 0, snapshot.length);
         }
+        // No radio frame: draw the message (and the USB symbol) into the same
+        // 128x64 grid, so it looks like the radio's own LCD
+        if (!show) renderPlaceholder();
 
-        if (show) {
-            pixelPaint.setColor(fg);
-            for (int y = 0; y < H; y++) {
-                int top = rowEdge[y];
-                int bottom = rowEdge[y + 1];
-                // Merge horizontal runs of dark pixels into one rectangle
-                int x = 0;
-                while (x < W) {
-                    if (!isOn(y, x)) {
-                        x++;
-                        continue;
-                    }
-                    int start = x;
-                    while (x < W && isOn(y, x)) x++;
-                    canvas.drawRect(colEdge[start], top, colEdge[x], bottom, pixelPaint);
+        pixelPaint.setColor(fg);
+        for (int y = 0; y < H; y++) {
+            int top = rowEdge[y];
+            int bottom = rowEdge[y + 1];
+            // Merge horizontal runs of dark pixels into one rectangle
+            int x = 0;
+            while (x < W) {
+                if (!isOn(y, x)) {
+                    x++;
+                    continue;
+                }
+                int start = x;
+                while (x < W && isOn(y, x)) x++;
+                canvas.drawRect(colEdge[start], top, colEdge[x], bottom, pixelPaint);
+            }
+        }
+    }
+
+    // ---- Placeholder, drawn in LCD pixels ----
+
+    // 5x7 font, one string per row ('#' = pixel on). Lowercase adds an 8th row for
+    // descenders. Only the letters the app shows.
+    private static final String[][] FONT = {
+            {"B", "####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."},
+            {"P", "####.", "#...#", "#...#", "####.", "#....", "#....", "#...."},
+            {"S", ".####", "#....", "#....", ".###.", "....#", "....#", "####."},
+            {"U", "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."},
+            {"A", ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"},
+            {"D", "####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."},
+            {"G", ".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".###."},
+            {"I", ".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."},
+            {"N", "#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"},
+            {"O", ".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."},
+            {"R", "####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"},
+            {"T", "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."},
+            {"W", "#...#", "#...#", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."},
+            {"\u2026", ".....", ".....", ".....", ".....", ".....", ".....", "#.#.#"},
+            {"a", ".....", ".....", ".###.", "....#", ".####", "#...#", ".####", "....."},
+            {"c", ".....", ".....", ".###.", "#...#", "#....", "#...#", ".###.", "....."},
+            {"e", ".....", ".....", ".###.", "#...#", "#####", "#....", ".###.", "....."},
+            {"l", ".##..", "..#..", "..#..", "..#..", "..#..", "..#..", ".###.", "....."},
+            {"n", ".....", ".....", "#.##.", "##..#", "#...#", "#...#", "#...#", "....."},
+            {"o", ".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###.", "....."},
+            {"p", ".....", ".....", "####.", "#...#", "#...#", "####.", "#....", "#...."},
+            {"s", ".....", ".....", ".####", "#....", ".###.", "....#", "####.", "....."},
+            {"t", "..#..", "..#..", "#####", "..#..", "..#..", "..#..", "...##", "....."},
+    };
+    private static final int TEXT_SCALE = 2;
+    private static final String USB_PROMPT = "Please connect USB";
+
+    // USB symbol, same convention
+    private static final String[] USB = {
+            "...............##.......",
+            "..............####......",
+            "...........#######......",
+            "..........#....##.......",
+            ".###.....#..........#...",
+            "#####...#...........##..",
+            "########################",
+            "#####......#........##..",
+            ".###........#.......#...",
+            ".............#..####....",
+            "..............######....",
+            "................####....",
+            "................####....",
+    };
+
+    private void renderPlaceholder() {
+        java.util.Arrays.fill(snapshot, (byte) 0);
+        int textH = 7 * TEXT_SCALE;
+        int textY = usbHint ? 13 : (H - textH) / 2;
+        drawText(placeholder, textY, TEXT_SCALE);
+        if (usbHint) {
+            blit(USB, (W - USB[0].length()) / 2, 33);
+            drawText(USB_PROMPT, 53, 1);
+        }
+    }
+
+    private void drawText(String text, int top, int scale) {
+        int advance = 6 * scale;
+        int x = (W - (text.length() * advance - scale)) / 2;
+        for (int i = 0; i < text.length(); i++, x += advance) {
+            String[] glyph = glyph(text.charAt(i));
+            if (glyph == null) continue;
+            for (int r = 0; r < glyph.length - 1; r++) {
+                for (int c = 0; c < 5; c++) {
+                    if (glyph[r + 1].charAt(c) != '#') continue;
+                    for (int dy = 0; dy < scale; dy++)
+                        for (int dx = 0; dx < scale; dx++)
+                            setPx(x + c * scale + dx, top + r * scale + dy, true);
                 }
             }
-        } else {
-            textPaint.setColor(Color.argb(160, Color.red(fg), Color.green(fg), Color.blue(fg)));
-            textPaint.setTextSize(getHeight() / 9f);
-            float y = getHeight() / 2f - (textPaint.descent() + textPaint.ascent()) / 2;
-            canvas.drawText(placeholder, getWidth() / 2f, y, textPaint);
         }
+    }
+
+    private static String[] glyph(char ch) {
+        for (String[] g : FONT) if (g[0].charAt(0) == ch) return g;
+        return null;
+    }
+
+    private void blit(String[] sprite, int x0, int y0) {
+        for (int r = 0; r < sprite.length; r++) {
+            String row = sprite[r];
+            for (int c = 0; c < row.length(); c++) {
+                if (row.charAt(c) == '#') setPx(x0 + c, y0 + r, true);
+            }
+        }
+    }
+
+    private void setPx(int x, int y, boolean on) {
+        if (x < 0 || x >= W || y < 0 || y >= H) return;
+        int i = y * W + x;
+        if (on) snapshot[i >> 3] |= (byte) (1 << (i & 7));
+        else snapshot[i >> 3] &= (byte) ~(1 << (i & 7));
     }
 
     private boolean isOn(int y, int x) {
