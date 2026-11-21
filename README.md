@@ -54,7 +54,7 @@ You can also copy `app-debug.apk` to the phone and open it there.
 | Tap a key | short press |
 | Hold a key for 0.5 s or more | long press (e.g. hold `F` to lock) |
 | Hold ▲ / ▼ | repeated presses |
-| Tap the screen | cycle the backlight color (white, amber, green, dark) |
+| Tap the screen | cycle the backlight color (white, amber, green, dark, orange) |
 | Rotate the phone left (counter-clockwise) | landscape: screen on the left, keypad on the right |
 | Rotate the phone right (clockwise) | LCD only, fullscreen, no keypad |
 

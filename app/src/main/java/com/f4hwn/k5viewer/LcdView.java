@@ -22,12 +22,13 @@ final class LcdView extends View {
     static final int THEME_AMBER = 1;
     static final int THEME_DARK = 3;
 
-    // {background, pixel} pairs
+    // {background, pixel} pairs; a pixel color with alpha lets the backlight show through
     private static final int[][] THEMES = {
             {0xFFE9EEF0, 0xFF1C2126}, // white backlight (like the K1 / K5 V3)
             {0xFFF2B33D, 0xFF2A1E08}, // amber
             {0xFF9FD86B, 0xFF14240A}, // green
             {0xFF101418, 0xFF7FD4FF}, // dark
+            {0xFFF08A24, 0xC0301404}, // orange, pixels slightly see-through (75 %)
     };
 
     private final byte[] frame = new byte[K5ViewerProtocol.FRAME_SIZE];
