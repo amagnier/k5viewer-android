@@ -47,6 +47,8 @@ import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity implements UsbCdcLink.Listener, K5ViewerProtocol.Listener {
 
+    /** False when onCreate handed over to the crash report. */
+    private boolean started;
     private static final String ACTION_USB_PERMISSION = "com.f4hwn.k5viewer.USB_PERMISSION";
     private static final int RADIO_VENDOR_ID = 0x36b7;
     // The firmware drops the stream after ~15 screen updates without a keepalive
@@ -142,7 +144,15 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        CrashReport.install(this);
         super.onCreate(savedInstanceState);
+        // The last run crashed: show its report first (the app may crash again right away)
+        if (CrashReport.pending(this) != null) {
+            startActivity(new Intent(this, CrashReport.ReportActivity.class));
+            finish();
+            return;
+        }
+        started = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         usbManager = (UsbManager) getSystemService(USB_SERVICE);
         skin = Skin.byId(prefs().getString(PREF_SKIN, Skin.HANDHELD.id));
@@ -163,17 +173,22 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (!started) return;
         findAndConnect(intent.getParcelableExtra(UsbManager.EXTRA_DEVICE));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (link == null) findAndConnect(null);
+        if (started && link == null) findAndConnect(null);
     }
 
     @Override
     protected void onDestroy() {
+        if (!started) {
+            super.onDestroy();
+            return;
+        }
         unregisterReceiver(usbReceiver);
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(displayListener);
         disconnect();
@@ -503,7 +518,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     @Override
     public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
-        arrange(currentMode());
+        if (started) arrange(currentMode());
     }
 
     /**
@@ -678,6 +693,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
     private void setSystemBarsHidden(boolean hidden) {
         if (Build.VERSION.SDK_INT >= 30) {
+            // Android 11 throws in getInsetsController() until the decor view exists (before setContentView)
+            getWindow().getDecorView();
             WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
             if (hidden) {
