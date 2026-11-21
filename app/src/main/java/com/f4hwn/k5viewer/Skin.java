@@ -34,6 +34,21 @@ final class Skin {
     final boolean keyItalic;
     /** Sub-label printed under the main label instead of right of it. */
     final boolean keyStacked;
+    /** Flat panel keys: a dark ring around the key instead of a drop shadow below. */
+    boolean keyFlat;
+    /** Light reflection along the top edge of the cap (0 = none). */
+    int keyHighlight;
+    /** Print size relative to the stacked layout default. */
+    float keyPrintScale = 1f;
+    /** Darker inner panel inset in the body, leaving a lighter frame around it (null = none). */
+    int[] panelGradient;
+    /** Model name printed next to the brand, and a small caption plate (null = none). */
+    String model;
+    String caption;
+    /** Backlight to switch to when the skin is applied (-1 = keep). */
+    int lcdTheme = -1;
+    /** Engraved lines between the faceplate sections. */
+    boolean grooves;
 
     private Skin(String id, String title, int[] bodyGradient, int bodyStroke, float bodyRadiusDp,
                  int statusText, int icon,
@@ -77,12 +92,24 @@ final class Skin {
 
     /** A base-station transceiver: matte black faceplate, flat square keys, white print. */
     static final Skin DESK = new Skin("desk", "Desk transceiver",
-            new int[]{0xFF2B2D30, 0xFF1F2023, 0xFF161719}, 0xFF3E4146, 14,
+            new int[]{0xFF4A4D52, 0xFF35373B, 0xFF282A2D}, 0xFF0C0D0E, 14,
             0xFFB4B8BD, 0xFFB4B8BD,
-            0xFFE6E8EA, 0xFF232528, 0xFF3A3D42, false,
-            0xFF0A0B0C, 0xFF3A3D42,
-            0xFF1D1F22, 0xFF2C2F33, 0xFF34383D, 0xFF0B0C0D, 0xFF4A4E54,
-            0xFFF2F3F4, 0xFFD5D8DB, 0.16f, false, true);
+            0xFFF2F3F4, 0, 0, false,
+            0xFF060707, 0xFF55595F,
+            0xFF222428, 0xFF3B3E43, 0xFF1B1D20, 0xFF08090A, 0xFF686C72,
+            0xFFF4F5F6, 0xFFF4F5F6, 0.20f, false, true);
+
+    static {
+        HANDHELD.keyPrintScale = 0.85f;
+        DESK.keyFlat = true;
+        DESK.keyHighlight = 0x30FFFFFF;
+        DESK.keyPrintScale = 0.78f;
+        DESK.panelGradient = new int[]{0xFF232528, 0xFF1D1F21, 0xFF18191B};
+        DESK.model = "UV-K5";
+        DESK.caption = "VHF/UHF TRANSCEIVER";
+        DESK.lcdTheme = LcdView.THEME_AMBER;
+        DESK.grooves = true;
+    }
 
     static final Skin[] ALL = {HANDHELD, DESK};
 

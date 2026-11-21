@@ -19,6 +19,8 @@ final class LcdView extends View {
     private static final int CELLS_W = W + 2 * MARGIN;
     private static final int CELLS_H = H + 2 * MARGIN;
 
+    static final int THEME_AMBER = 1;
+
     // {background, pixel} pairs
     private static final int[][] THEMES = {
             {0xFFE9EEF0, 0xFF1C2126}, // white backlight (like the K1 / K5 V3)
@@ -44,6 +46,11 @@ final class LcdView extends View {
             theme = (theme + 1) % THEMES.length;
             invalidate();
         });
+    }
+
+    void setTheme(int theme) {
+        this.theme = theme;
+        invalidate();
     }
 
     /** May be called from any thread. */

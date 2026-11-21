@@ -9,8 +9,12 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.hardware.display.DisplayManager;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
@@ -70,7 +74,12 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private FrameLayout root;
     private LinearLayout body;
     private View header;
-    private View brand;
+    private LinearLayout brand;
+    private TextView brandName;
+    private TextView model;
+    private TextView caption;
+    private View brandSpacer;
+    private Groove groove;
     private View bezel;
     private View sideKeys;
     private View keypad;
@@ -299,13 +308,30 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         headerRow.addView(gear, new LinearLayout.LayoutParams(dp(32), dp(32)));
         header = headerRow;
 
-        TextView brand = new TextView(this);
-        brand.setText("QUANSHENG");
-        brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        brand.setLetterSpacing(0.08f);
-        brand.setGravity(Gravity.CENTER);
-        brand.setPadding(dp(16), dp(2), dp(16), dp(2));
-        this.brand = brand;
+        // Brand row: name, then (desk skin) the model and a caption plate
+        brand = new LinearLayout(this);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brandName = new TextView(this);
+        brandName.setText("QUANSHENG");
+        brandName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        brandName.setLetterSpacing(0.08f);
+        brandName.setGravity(Gravity.CENTER);
+        brand.addView(brandName);
+        model = new TextView(this);
+        model.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        model.setLetterSpacing(0.12f);
+        model.setTypeface(Typeface.create("sans-serif-medium", Typeface.ITALIC));
+        model.setPadding(dp(12), 0, 0, 0);
+        brand.addView(model);
+        brandSpacer = new View(this);
+        brand.addView(brandSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        caption = new TextView(this);
+        caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        caption.setLetterSpacing(0.1f);
+        caption.setPadding(dp(10), dp(3), dp(10), dp(3));
+        brand.addView(caption);
+
+        groove = new Groove(this);
 
         // LCD inside a dark bezel
         FrameLayout bezel = new FrameLayout(this);
@@ -316,8 +342,11 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
         // Side keys (PTT is intentionally absent: the firmware refuses it over serial)
         LinearLayout side = row();
-        side.addView(key(K5ViewerProtocol.KEY_SIDE1, "SIDE 1", null, null), weight());
-        side.addView(key(K5ViewerProtocol.KEY_SIDE2, "SIDE 2", null, null), weight());
+        for (Object[] k : new Object[][]{{K5ViewerProtocol.KEY_SIDE1, "SIDE 1"}, {K5ViewerProtocol.KEY_SIDE2, "SIDE 2"}}) {
+            KeyButton b = key((Integer) k[0], (String) k[1], null, null);
+            b.setLabelScale(1.45f);
+            side.addView(b, weight());
+        }
         sideKeys = side;
 
         // Keypad, laid out like the radio's
@@ -370,7 +399,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private void arrange(Mode newMode) {
         if (newMode == mode) return;
         mode = newMode;
-        for (View v : new View[]{header, brand, bezel, sideKeys, keypad}) {
+        for (View v : new View[]{header, brand, bezel, sideKeys, groove, keypad}) {
             if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         }
         body.removeAllViews();
@@ -385,9 +414,11 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         body.setVisibility(View.VISIBLE);
         boolean landscape = mode == Mode.LANDSCAPE;
 
-        LinearLayout.LayoutParams brandLp = wrap();
+        boolean desk = skin.model != null;
+        LinearLayout.LayoutParams brandLp = desk ? matchWidth() : wrap();
         brandLp.gravity = Gravity.CENTER_HORIZONTAL;
-        brandLp.setMargins(0, dp(8), 0, dp(10));
+        brandLp.setMargins(desk ? dp(4) : 0, dp(8), desk ? dp(4) : 0, dp(10));
+        groove.setVisibility(skin.grooves ? View.VISIBLE : View.GONE);
         LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
         sideLp.setMargins(0, dp(10), 0, landscape ? 0 : dp(4));
 
@@ -397,6 +428,9 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             body.addView(brand, brandLp);
             body.addView(bezel, matchWidth());
             body.addView(sideKeys, sideLp);
+            LinearLayout.LayoutParams grooveLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2));
+            grooveLp.setMargins(0, dp(8), 0, dp(6));
+            body.addView(groove, grooveLp);
             body.addView(keypad, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
             return;
         }
@@ -414,8 +448,11 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         left.addView(sideKeys, sideLp);
         body.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.15f));
 
+        LinearLayout.LayoutParams grooveLp = new LinearLayout.LayoutParams(dp(2), LinearLayout.LayoutParams.MATCH_PARENT);
+        grooveLp.setMargins(dp(10), dp(4), 0, dp(4));
+        body.addView(groove, grooveLp);
         LinearLayout.LayoutParams padLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-        padLp.setMargins(dp(16), 0, 0, 0);
+        padLp.setMargins(skin.grooves ? dp(10) : dp(16), 0, 0, 0);
         body.addView(keypad, padLp);
     }
 
@@ -461,6 +498,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             skin = Skin.ALL[item.getItemId()];
             prefs().edit().putString(PREF_SKIN, skin.id).apply();
             applySkin();
+            mode = null; // the brand row and grooves depend on the skin
+            arrange(currentMode());
             return true;
         });
         menu.show();
@@ -469,28 +508,95 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private void applySkin() {
         GradientDrawable bodyBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.bodyGradient);
         bodyBg.setCornerRadius(dp(skin.bodyRadiusDp));
-        bodyBg.setStroke(dp(3), skin.bodyStroke);
-        body.setBackground(bodyBg);
+        if (skin.panelGradient == null) {
+            bodyBg.setStroke(dp(3), skin.bodyStroke);
+            body.setBackground(bodyBg);
+        } else {
+            // Lighter outer frame around a darker inner panel
+            bodyBg.setStroke(dp(1), skin.bodyStroke);
+            GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.panelGradient);
+            panel.setCornerRadius(dp(skin.bodyRadiusDp - 4));
+            panel.setStroke(dp(1), 0xFF0E0F10);
+            LayerDrawable face = new LayerDrawable(new Drawable[]{bodyBg, panel});
+            face.setLayerInset(1, dp(5), dp(5), dp(5), dp(5));
+            body.setBackground(face);
+        }
 
         status.setTextColor(skin.statusText);
         gear.setImageTintList(ColorStateList.valueOf(skin.icon));
 
-        TextView brandText = (TextView) brand;
-        brandText.setTextColor(skin.brandText);
-        brandText.setTypeface(Typeface.create(Typeface.SANS_SERIF, skin.brandItalic ? Typeface.BOLD_ITALIC : Typeface.BOLD));
-        GradientDrawable brandBg = new GradientDrawable();
-        brandBg.setColor(skin.brandBg);
-        brandBg.setCornerRadius(dp(6));
-        if (skin.brandStroke != 0) brandBg.setStroke(dp(1), skin.brandStroke);
-        brand.setBackground(brandBg);
+        brandName.setTextColor(skin.brandText);
+        brandName.setTypeface(Typeface.create(Typeface.SANS_SERIF, skin.brandItalic ? Typeface.BOLD_ITALIC : Typeface.BOLD));
+        if (skin.brandBg != 0) {
+            GradientDrawable brandBg = new GradientDrawable();
+            brandBg.setColor(skin.brandBg);
+            brandBg.setCornerRadius(dp(6));
+            if (skin.brandStroke != 0) brandBg.setStroke(dp(1), skin.brandStroke);
+            brandName.setBackground(brandBg);
+            brandName.setPadding(dp(16), dp(2), dp(16), dp(2));
+        } else {
+            brandName.setBackground(null);
+            brandName.setPadding(0, 0, 0, 0);
+        }
+        model.setVisibility(skin.model != null ? View.VISIBLE : View.GONE);
+        // A weighted spacer would stretch the row to the full width
+        brandSpacer.setVisibility(skin.model != null ? View.VISIBLE : View.GONE);
+        model.setText(skin.model);
+        model.setTextColor(skin.statusText);
+        caption.setVisibility(skin.caption != null ? View.VISIBLE : View.GONE);
+        caption.setText(skin.caption);
+        caption.setTextColor(skin.statusText);
+        GradientDrawable plate = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF2C2E32, 0xFF242629});
+        plate.setCornerRadius(dp(3));
+        plate.setStroke(dp(1), 0xFF0E0F10);
+        caption.setBackground(plate);
 
         GradientDrawable bezelBg = new GradientDrawable();
         bezelBg.setColor(skin.bezelBg);
-        bezelBg.setCornerRadius(dp(skin.keyStacked ? 8 : 12));
-        if (skin.bezelStroke != 0) bezelBg.setStroke(dp(2), skin.bezelStroke);
-        bezel.setBackground(bezelBg);
+        if (skin.panelGradient == null) {
+            bezelBg.setCornerRadius(dp(12));
+            if (skin.bezelStroke != 0) bezelBg.setStroke(dp(2), skin.bezelStroke);
+            bezel.setBackground(bezelBg);
+            bezel.setPadding(dp(10), dp(10), dp(10), dp(10));
+        } else {
+            // Thick black bezel with a grey rim, and a dark ring around the glass
+            bezelBg.setCornerRadius(dp(14));
+            bezelBg.setStroke(dp(1), skin.bezelStroke);
+            GradientDrawable glassRing = new GradientDrawable();
+            glassRing.setCornerRadius(dp(4));
+            glassRing.setStroke(dp(2), 0xFF2A2C30);
+            LayerDrawable frame = new LayerDrawable(new Drawable[]{bezelBg, glassRing});
+            int ring = dp(12) - dp(3);
+            frame.setLayerInset(1, ring, ring, ring, ring);
+            bezel.setBackground(frame);
+            bezel.setPadding(dp(12), dp(12), dp(12), dp(12));
+        }
+        if (skin.lcdTheme >= 0) lcd.setTheme(skin.lcdTheme);
 
         for (KeyButton k : keys) k.setSkin(skin);
+    }
+
+    /** An engraved line: dark on one side, light on the other, along its longer side. */
+    private static final class Groove extends View {
+        private final Paint paint = new Paint();
+
+        Groove(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int w = getWidth(), h = getHeight();
+            boolean horizontal = w >= h;
+            int half = (horizontal ? h : w) / 2;
+            paint.setColor(0xFF0B0C0D);
+            if (horizontal) canvas.drawRect(0, 0, w, half, paint);
+            else canvas.drawRect(0, 0, half, h, paint);
+            paint.setColor(0xFF34373B);
+            if (horizontal) canvas.drawRect(0, half, w, h, paint);
+            else canvas.drawRect(half, 0, w, h, paint);
+        }
     }
 
     private View led(int color) {

@@ -52,6 +52,8 @@ final class KeyButton extends View {
 
     private Skin skin = Skin.HANDHELD;
     private boolean pressed;
+    /** Extra scale for this key's main label (e.g. the wide, short side keys). */
+    private float labelScale = 1f;
     private boolean longSent;
 
     private final Runnable longPress = () -> {
@@ -90,6 +92,11 @@ final class KeyButton extends View {
         setSkin(Skin.HANDHELD);
     }
 
+    void setLabelScale(float scale) {
+        labelScale = scale;
+        invalidate();
+    }
+
     void setSkin(Skin skin) {
         this.skin = skin;
         Typeface bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
@@ -97,7 +104,14 @@ final class KeyButton extends View {
         mainPaint.setColor(skin.keyPrint);
         mainPaint.setTypeface(italic ? Typeface.create(bold, Typeface.BOLD_ITALIC) : bold);
         subPaint.setColor(skin.keyStacked ? skin.keySubPrint : skin.keyPrint);
-        subPaint.setTypeface(skin.keyStacked ? Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL) : bold);
+        if (skin.keyStacked) {
+            // medium-weight print, like silk-screened panel keys
+            Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+            mainPaint.setTypeface(medium);
+            subPaint.setTypeface(medium);
+        } else {
+            subPaint.setTypeface(bold);
+        }
         strokePaint.setColor(skin.keyPrint);
         invalidate();
     }
@@ -135,16 +149,26 @@ final class KeyButton extends View {
     protected void onDraw(Canvas canvas) {
         float w = getWidth();
         float h = getHeight();
-        float inset = Math.min(w, h) * 0.07f;
-        float drop = inset * 0.6f;
-        rect.set(inset, inset, w - inset, h - inset - drop);
+        // unit: thickness of the rim, ring and edges; margin: free space around the key
+        float unit = Math.min(w, h) * 0.07f;
+        float margin = Math.min(w, h) * 0.12f;
+        float drop = skin.keyFlat ? 0 : unit * 0.6f;
+        rect.set(margin, margin, w - margin, h - margin - drop);
         float r = rect.height() * skin.keyRadius;
 
-        // rim / drop shadow, then the cap; pressed keys sink onto the rim
         capPaint.setShader(null);
         capPaint.setColor(skin.keyRim);
-        canvas.drawRoundRect(rect.left, rect.top + drop, rect.right, rect.bottom + drop, r, r, capPaint);
-        if (pressed) rect.offset(0, drop);
+        if (skin.keyFlat) {
+            // dark ring the key sits in; pressed keys shrink into it a little
+            float ring = unit * 0.55f;
+            canvas.drawRoundRect(rect.left - ring, rect.top - ring, rect.right + ring, rect.bottom + ring,
+                    r + ring, r + ring, capPaint);
+            if (pressed) rect.inset(ring * 0.35f, ring * 0.35f);
+        } else {
+            // rim / drop shadow, then the cap; pressed keys sink onto the rim
+            canvas.drawRoundRect(rect.left, rect.top + drop, rect.right, rect.bottom + drop, r, r, capPaint);
+            if (pressed) rect.offset(0, drop);
+        }
         if (pressed || skin.keyCapTop == skin.keyCap) {
             capPaint.setColor(pressed ? skin.keyCapPressed : skin.keyCap);
         } else {
@@ -156,12 +180,22 @@ final class KeyButton extends View {
         capPaint.setShader(null);
         if (skin.keyEdge != 0) {
             strokePaint.setColor(skin.keyEdge);
-            strokePaint.setStrokeWidth(Math.max(1.5f, inset * 0.22f));
+            strokePaint.setStrokeWidth(Math.max(1.5f, unit * 0.22f));
             canvas.drawRoundRect(rect, r, r, strokePaint);
             strokePaint.setColor(skin.keyPrint);
         }
-        if (pressed) {
-            strokePaint.setStrokeWidth(Math.max(2f, inset * 0.35f));
+        if (skin.keyHighlight != 0 && !pressed) {
+            // reflection along the top edge, fading out toward the middle
+            strokePaint.setShader(new LinearGradient(0, rect.top, 0, rect.centerY(),
+                    skin.keyHighlight, 0, Shader.TileMode.CLAMP));
+            strokePaint.setStrokeWidth(Math.max(1.5f, unit * 0.25f));
+            float hi = strokePaint.getStrokeWidth() * 1.2f;
+            tmp.set(rect.left + hi, rect.top + hi, rect.right - hi, rect.bottom - hi);
+            canvas.drawRoundRect(tmp, r - hi, r - hi, strokePaint);
+            strokePaint.setShader(null);
+        }
+        if (pressed && !skin.keyFlat) {
+            strokePaint.setStrokeWidth(Math.max(2f, unit * 0.35f));
             strokePaint.setAlpha(110);
             canvas.drawRoundRect(rect, r, r, strokePaint);
             strokePaint.setAlpha(255);
@@ -177,12 +211,13 @@ final class KeyButton extends View {
         boolean lock = subLines.length == 1 && SUB_LOCK.equals(subLines[0]);
         boolean digit = label.length() == 1 && !glyph;
 
-        if (skin.keyStacked && !lock) {
-            drawStacked(canvas, cap, h, glyph);
+        if (skin.keyStacked) {
+            drawStacked(canvas, cap, h, glyph, lock);
             return;
         }
+        h *= skin.keyPrintScale;
 
-        mainPaint.setTextSize(h * (digit ? 0.66f : 0.46f));
+        mainPaint.setTextSize(h * (digit ? 0.66f : 0.46f) * labelScale);
         subPaint.setTextSize(h * (subLines.length > 1 || lock ? 0.27f : 0.32f));
 
         float mainW = glyph ? h * 0.46f : mainPaint.measureText(label);
@@ -243,38 +278,69 @@ final class KeyButton extends View {
     }
 
     /** Main label above a small sub-label, badge in the top-right corner. */
-    private void drawStacked(Canvas canvas, RectF cap, float h, boolean glyph) {
-        String sub = String.join(subLines.length > 1 && subLines[0].endsWith("/") ? "" : " ", subLines);
+    private void drawStacked(Canvas canvas, RectF cap, float h, boolean glyph, boolean lock) {
+        String sub = lock ? "#" : String.join(subLines.length > 1 && subLines[0].endsWith("/") ? "" : " ", subLines);
         boolean hasSub = !sub.isEmpty();
-        mainPaint.setTextSize(h * (label.length() == 1 ? 0.56f : 0.40f));
-        subPaint.setTextSize(h * 0.27f);
+        float ps = skin.keyPrintScale;
+        mainPaint.setTextSize(h * ps * (label.length() == 1 ? 0.50f : 0.40f) * labelScale);
+        subPaint.setTextSize(h * ps * 0.36f);
         mainPaint.setTextAlign(Paint.Align.CENTER);
         subPaint.setTextAlign(Paint.Align.CENTER);
 
         float cx = cap.centerX();
-        float mainCy = hasSub ? cap.top + cap.height() * 0.40f : cap.centerY();
-        float mainW = glyph ? h * 0.40f : mainPaint.measureText(label);
+        // number and label sit close together around the middle, like panel print
+        float mainCy = hasSub ? cap.centerY() - h * ps * 0.20f : cap.centerY();
+        float glyphH = h * ps * 0.75f;
+        float mainW = glyph ? glyphH * 0.46f : mainPaint.measureText(label);
         float scale = Math.min(1f, cap.width() * 0.80f / Math.max(mainW, hasSub ? subPaint.measureText(sub) : 0));
         canvas.save();
         canvas.scale(scale, scale, cx, cap.centerY());
         if (glyph) {
-            drawChevron(canvas, cx - mainW / 2, mainCy, mainW, h, GLYPH_UP.equals(label));
+            drawChevron(canvas, cx - mainW / 2, mainCy, mainW, glyphH, GLYPH_UP.equals(label));
         } else {
             canvas.drawText(label, cx, mainCy - (mainPaint.descent() + mainPaint.ascent()) / 2, mainPaint);
         }
         if (hasSub) {
-            float subCy = cap.top + cap.height() * 0.76f;
-            canvas.drawText(sub, cx, subCy - (subPaint.descent() + subPaint.ascent()) / 2, subPaint);
+            float subCy = cap.centerY() + h * ps * 0.24f;
+            float base = subCy - (subPaint.descent() + subPaint.ascent()) / 2;
+            if (lock) {
+                // "#" and a small padlock side by side
+                float lockW = subPaint.getTextSize() * 0.62f;
+                float gap = subPaint.getTextSize() * 0.22f;
+                float hashW = subPaint.measureText("#");
+                float x = cx - (hashW + gap + lockW) / 2;
+                canvas.drawText("#", x + hashW / 2, base, subPaint);
+                drawPadlock(canvas, x + hashW + gap, subCy, lockW);
+            } else {
+                canvas.drawText(sub, cx, base, subPaint);
+            }
         }
         canvas.restore();
         mainPaint.setTextAlign(Paint.Align.LEFT);
         subPaint.setTextAlign(Paint.Align.LEFT);
 
         if (badge != null) {
-            float s = Math.min(cap.height(), cap.width()) * 0.22f;
+            float s = Math.min(cap.height(), cap.width()) * 0.18f;
             float pad = s * 0.45f;
             drawBadge(canvas, cap.right - pad - s, cap.top + pad, s);
         }
+    }
+
+    /** Padlock of the given width, vertically centered on cy. */
+    private void drawPadlock(Canvas canvas, float x, float cy, float width) {
+        float bh = width * 0.72f;
+        float top = cy - bh * 0.15f;
+        tmp.set(x, top, x + width, top + bh);
+        capPaint.setColor(skin.keyPrint);
+        canvas.drawRoundRect(tmp, bh * 0.2f, bh * 0.2f, capPaint);
+        strokePaint.setStrokeWidth(width * 0.16f);
+        float sw = width * 0.62f;
+        float l = x + (width - sw) / 2, r = x + (width + sw) / 2, arcTop = top - sw * 0.85f;
+        tmp.set(l, arcTop, r, arcTop + sw);
+        canvas.drawArc(tmp, 180, 180, false, strokePaint);
+        float legTop = arcTop + sw / 2;
+        canvas.drawLine(l, legTop, l, top + 1, strokePaint);
+        canvas.drawLine(r, legTop, r, top + 1, strokePaint);
     }
 
     private void drawChevron(Canvas canvas, float x, float cy, float width, float h, boolean up) {
