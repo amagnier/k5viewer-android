@@ -62,6 +62,31 @@ final class Skin {
     /** Model name printed next to the brand, and a small caption plate (null = none). */
     String model;
     String caption;
+    /** Print of the caption plate (0 = the status text, or the brand text on a brand plate). */
+    int captionText;
+    /**
+     * Own cap colors for the lettered keys (M / up / down / EXIT): {cap, capTop, capPressed}
+     * for A, then B, C, D (null = all keys alike).
+     */
+    int[] badgeCaps;
+    /** Letters printed for the badges A, B, C, D (null entry = no badge; null = as printed on the radio). */
+    String[] badgeLabels;
+    /**
+     * Badges as large letters outside the cap's top-right corner, in this color, set in a
+     * notch of the body color cut into the cap (0 = boxed letters on the cap).
+     */
+    int badgeOutside;
+    /** Body corner radii in dp: top-left, top-right, bottom-right, bottom-left (null = bodyRadiusDp). */
+    float[] bodyCornersDp;
+    /** Power switch strip across the top of the body ({@link PocketArt.PowerStrip}). */
+    boolean powerStrip;
+    /** Slate screen surround with the striped title and the battery LED ({@link PocketArt.Bezel}). */
+    boolean pocketBezel;
+    /** Keys as circles, centered in their cells, instead of filling them. */
+    boolean keyRound;
+    /** Side keys as slim tilted pills with their name printed under them, in this color ({@link #sidePillPrint}). */
+    boolean sidePills;
+    int sidePillPrint;
     /** Backlight to switch to when the skin is applied (-1 = keep). */
     int lcdTheme = -1;
     /** Engraved lines between the faceplate sections. */
@@ -202,7 +227,72 @@ final class Skin {
         COCKPIT.moduleBg = 0xFF0F1011;
     }
 
-    static final Skin[] ALL = {HANDHELD, DESK, COCKPIT};
+    /**
+     * A late-90s desktop media player (Winamp-inspired): dark slate window frame, gold
+     * title plate, sunken black display with green print, bevelled grey buttons.
+     */
+    static final Skin PLAYER = new Skin("player", "Quansheng-amp",
+            new int[]{0xFF3C3C54, 0xFF2C2C40, 0xFF20202F}, 0xFF08080E, 6,
+            0xFF00D418, 0xFFD9C27A,
+            0xFFE9D38C, 0xFF14141F, 0xFFB09A55, false,
+            0xFF000000, 0xFF6A6A86,
+            0xFFA3A4B4, 0xFFD4D5E0, 0xFF7E7F92, 0xFF101018, 0xFFEDEEF6,
+            0xFF16161F, 0xFF34345A, 0.08f, false, true);
+
+    static {
+        PLAYER.keyHighlight = 0x55FFFFFF;
+        PLAYER.keyPrintScale = 0.82f;
+        PLAYER.keyBoldPrint = true;
+        PLAYER.keySubCaps = true;
+        PLAYER.panelGradient = new int[]{0xFF2A2A3D, 0xFF232334, 0xFF1C1C2A};
+        PLAYER.panelInsetX = 6;
+        PLAYER.panelInsetY = 6;
+        PLAYER.model = "UV-K5";
+        PLAYER.caption = "STEREO \u00B7 128 KBPS";
+        PLAYER.lcdTheme = LcdView.THEME_PLAYER;
+        PLAYER.grooves = true;
+        PLAYER.keyLandscapeWide = true;
+    }
+
+    /**
+     * The original handheld game console (Game Boy-inspired): warm grey shell with a large
+     * bottom-right corner and the power switch strip, slate screen surround with the battery
+     * LED, olive dot-matrix screen, red / yellow / green / blue lettered keys, charcoal keys.
+     */
+    static final Skin POCKET = new Skin("pocket", "Quansheng Boy",
+            new int[]{0xFFCFCCC4, 0xFFC6C3BA, 0xFFBBB8AF}, 0xFF8E8B82, 12,
+            0xFF3A3A42, 0xFF3A3A42,
+            0xFF2B2C33, 0, 0, true,
+            0xFF5A5C68, 0,
+            0xFF2A2B30, 0xFF46474D, 0xFF1A1B1E, 0xFF111216, 0xFF55565D,
+            0xFFF4F4F6, 0xFFE4E4E8, 0.5f, false, true);
+
+    static {
+        POCKET.keyHighlight = 0x30FFFFFF;
+        POCKET.keyPrintScale = 0.84f;
+        POCKET.keyBoldPrint = true;
+        POCKET.keySubCaps = true;
+        // all four the magenta of the console's A / B buttons
+        int[] magenta = {0xFFA3235C, 0xFFC4447C, 0xFF7C1A46};
+        POCKET.badgeCaps = new int[12];
+        for (int i = 0; i < 4; i++) System.arraycopy(magenta, 0, POCKET.badgeCaps, 3 * i, 3);
+        // the console's A and B buttons: M and EXIT
+        POCKET.badgeLabels = new String[]{"A", null, null, "B"};
+        POCKET.badgeOutside = 0xFF8E8B83;
+        POCKET.bodyCornersDp = new float[]{12, 12, 72, 12};
+        POCKET.powerStrip = true;
+        POCKET.pocketBezel = true;
+        POCKET.keyRound = true;
+        POCKET.sidePills = true;
+        POCKET.sidePillPrint = 0xFF2E3080;
+        POCKET.model = "UV-K5";
+        POCKET.caption = "SUPER K5";
+        POCKET.captionText = 0xFFE4E4EA;
+        POCKET.lcdTheme = LcdView.THEME_DMG;
+        POCKET.keyLandscapeWide = true;
+    }
+
+    static final Skin[] ALL = {HANDHELD, DESK, COCKPIT, PLAYER, POCKET};
 
     static Skin byId(String id) {
         for (Skin s : ALL) if (s.id.equals(id)) return s;

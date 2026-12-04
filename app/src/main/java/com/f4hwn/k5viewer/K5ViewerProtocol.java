@@ -20,6 +20,11 @@ package com.f4hwn.k5viewer;
  *   AB CD lenL lenH body[len] crcL crcH DC BA, body and CRC XORed with OBFUSCATION.
  *   Host sends 0x0514 (session timestamp), radio answers 0x0515 whose first
  *   16 bytes are the NUL-padded version string, e.g. "F4HWN v6.2.0".
+ *
+ * Arrow-key layout, through the same protocol: host sends 0x051B (read offset, size,
+ *   and the timestamp of the 0x0514 handshake), radio answers 0x051C (offset, size,
+ *   data). Settings byte 0xA004 bit 6 is SET_NAV (App/settings.c): 0 = UV-K1, whose
+ *   UP / DOWN keys are printed as left / right arrows, 1 = UV-K5.
  */
 final class K5ViewerProtocol {
 
@@ -48,6 +53,12 @@ final class K5ViewerProtocol {
     private static final int CMD_VERSION = 0x0514;
     private static final int REPLY_VERSION = 0x0515;
     private static final int VERSION_LEN = 16;
+    private static final int CMD_READ = 0x051B;
+    private static final int REPLY_READ = 0x051C;
+    private static final int SETTINGS_ADDR = 0xA000;
+    private static final int SETTINGS_LEN = 8;
+    private static final int NAV_BYTE = 4;
+    private static final int NAV_BIT = 0x40;
     private static final int MAX_REPLY = 256;
     private static final byte[] OBFUSCATION = {
             0x16, 0x6C, 0x14, (byte) 0xE6, 0x2E, (byte) 0x91, 0x0D, 0x40,
@@ -59,17 +70,35 @@ final class K5ViewerProtocol {
         return new byte[]{(byte) 0xAA, 0x55, (byte) (longPress ? 0x04 : 0x03), (byte) key};
     }
 
-    /** Asks the radio for its firmware version (answered through {@link Listener#onVersion}). */
-    static byte[] versionRequest() {
-        int ts = (int) System.currentTimeMillis();
-        byte[] body = {(byte) CMD_VERSION, (byte) (CMD_VERSION >> 8), 4, 0,
-                (byte) ts, (byte) (ts >> 8), (byte) (ts >> 16), (byte) (ts >> 24)};
+    /**
+     * Asks the radio for its firmware version (answered through {@link Listener#onVersion}).
+     * The timestamp opens the session: later reads must carry the same one.
+     */
+    static byte[] versionRequest(int timestamp) {
+        return command(CMD_VERSION, new byte[]{
+                (byte) timestamp, (byte) (timestamp >> 8), (byte) (timestamp >> 16), (byte) (timestamp >> 24)});
+    }
+
+    /** Asks for the arrow-key layout (answered through {@link Listener#onNavLayout}), after {@link #versionRequest}. */
+    static byte[] navLayoutRequest(int timestamp) {
+        return command(CMD_READ, new byte[]{
+                (byte) SETTINGS_ADDR, (byte) (SETTINGS_ADDR >> 8), SETTINGS_LEN, 0,
+                (byte) timestamp, (byte) (timestamp >> 8), (byte) (timestamp >> 16), (byte) (timestamp >> 24)});
+    }
+
+    private static byte[] command(int id, byte[] data) {
+        byte[] body = new byte[4 + data.length];
+        body[0] = (byte) id;
+        body[1] = (byte) (id >> 8);
+        body[2] = (byte) data.length;
+        body[3] = (byte) (data.length >> 8);
+        System.arraycopy(data, 0, body, 4, data.length);
         int crc = crc16(body, body.length);
         byte[] out = new byte[4 + body.length + 4];
         out[0] = (byte) 0xAB;
         out[1] = (byte) 0xCD;
         out[2] = (byte) body.length;
-        out[3] = 0;
+        out[3] = (byte) (body.length >> 8);
         for (int i = 0; i < body.length + 2; i++) {
             int b = i < body.length ? body[i] : i == body.length ? crc : crc >> 8;
             out[4 + i] = (byte) (b ^ OBFUSCATION[i % 16]);
@@ -94,6 +123,9 @@ final class K5ViewerProtocol {
 
         /** Called on the reader thread with the radio's firmware version string. */
         void onVersion(String version);
+
+        /** Called on the reader thread with the radio's arrow-key layout (true = UV-K1, left / right). */
+        void onNavLayout(boolean leftRight);
     }
 
     private enum State { IDLE, SYNC, TYPE, LEN_HI, LEN_LO, PAYLOAD, CMD_SYNC, CMD_LEN_LO, CMD_LEN_HI, CMD_BODY }
@@ -187,6 +219,14 @@ final class K5ViewerProtocol {
         // The firmware sends 0xFFFF in place of a CRC, so only check a real one
         if (crc != 0xFFFF && crc != crc16(reply, len)) return;
         int id = (reply[0] & 0xFF) | (reply[1] & 0xFF) << 8;
+        if (id == REPLY_READ) {
+            int offset = (reply[4] & 0xFF) | (reply[5] & 0xFF) << 8;
+            int size = reply[6] & 0xFF;
+            if (offset == SETTINGS_ADDR && size > NAV_BYTE && len >= 8 + size) {
+                listener.onNavLayout((reply[8 + NAV_BYTE] & NAV_BIT) == 0);
+            }
+            return;
+        }
         if (id != REPLY_VERSION || len < 4 + VERSION_LEN) return;
         int n = 0;
         while (n < VERSION_LEN && reply[4 + n] != 0) n++;

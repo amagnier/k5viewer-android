@@ -54,6 +54,11 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     // The firmware drops the stream after ~15 screen updates without a keepalive
     private static final long KEEPALIVE_MS = 250;
     private static final String PREF_SKIN = "skin";
+    /** Arrow-key print: "auto" (from the radio's SET_NAV), "k1" (◀ ▶) or "k5" (▲ ▼). */
+    private static final String PREF_ARROWS = "arrows";
+    private static final String[] ARROW_CHOICES = {"auto", "k1", "k5"};
+    private static final String[] ARROW_TITLES = {"Auto (from radio)", "UV-K1  \u25C0 \u25B6", "UV-K5  \u25B2 \u25BC"};
+    private String arrowsPref = "auto";
 
 
     private UsbManager usbManager;
@@ -69,6 +74,12 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private volatile int lastFlags = -1;
     /** Firmware version reported by the radio (null until it answers). */
     private volatile String firmwareVersion;
+    /** Arrow-key layout reported by the radio for this connection (null until it answers). */
+    private volatile Boolean navLeftRight;
+    /** Session timestamp sent with 0x0514; the radio only answers reads that repeat it. */
+    private volatile int sessionTs;
+    /** Arrow keys printed left / right (UV-K1); in auto, kept between connections to avoid flicker. */
+    private boolean arrowsHorizontal;
     private ScheduledFuture<?> versionQuery;
     private static final long VERSION_RETRY_MS = 2000;
     private static final int VERSION_TRIES = 5;
@@ -104,6 +115,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private TextView bannerVersion;
     private final List<View> brandScrews = new ArrayList<>();
     private View brandSpacer;
+    /** What the brand row was last fitted for (mode, skin, width, captions). */
+    private String brandFitKey;
     private Groove groove;
     private View bezel;
     private View sideKeys;
@@ -156,6 +169,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         usbManager = (UsbManager) getSystemService(USB_SERVICE);
         skin = Skin.byId(prefs().getString(PREF_SKIN, Skin.HANDHELD.id));
+        arrowsPref = prefs().getString(PREF_ARROWS, "auto");
+        arrowsHorizontal = "k1".equals(arrowsPref);
         setContentView(buildUi());
 
         IntentFilter filter = new IntentFilter();
@@ -242,13 +257,24 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
                     lcd.clear("WAITING…");
                     keepalive = io.scheduleWithFixedDelay(
                             () -> l.write(K5ViewerProtocol.KEEPALIVE), 0, KEEPALIVE_MS, TimeUnit.MILLISECONDS);
-                    // Ask for the version once the stream is up, again if the answer gets lost
-                    int[] tries = {0};
+                    // Once the stream is up, ask for the version, then (same session timestamp)
+                    // the arrow-key layout; again if an answer gets lost
+                    int ts = (int) System.currentTimeMillis();
+                    sessionTs = ts;
+                    navLeftRight = null;
+                    int[] tries = {0, 0};
                     versionQuery = io.scheduleWithFixedDelay(() -> {
-                        if (firmwareVersion != null || tries[0] >= VERSION_TRIES) throw new RuntimeException("done");
                         if (!receivedFrame) return;
-                        tries[0]++;
-                        l.write(K5ViewerProtocol.versionRequest());
+                        if (firmwareVersion == null && tries[0] < VERSION_TRIES) {
+                            tries[0]++;
+                            l.write(K5ViewerProtocol.versionRequest(ts));
+                        } else if (firmwareVersion != null && navLeftRight == null && tries[1] < VERSION_TRIES
+                                && "auto".equals(arrowsPref)) {
+                            tries[1]++;
+                            l.write(K5ViewerProtocol.navLayoutRequest(ts));
+                        } else {
+                            throw new RuntimeException("done");
+                        }
                     }, VERSION_RETRY_MS / 2, VERSION_RETRY_MS, TimeUnit.MILLISECONDS);
                 });
             } catch (IOException e) {
@@ -304,12 +330,116 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
     @Override
     public void onVersion(String version) {
-        runOnUiThread(() -> setFirmwareVersion(version));
+        runOnUiThread(() -> {
+            setFirmwareVersion(version);
+            // the layout read is only accepted once the radio has latched our timestamp
+            ScheduledFuture<?> q = versionQuery;
+            UsbCdcLink l = link;
+            if (q != null && !q.isDone() && navLeftRight == null && l != null && "auto".equals(arrowsPref)) {
+                // don't wait for the next retry tick
+                io.execute(() -> { if (versionQuery == q) l.write(K5ViewerProtocol.navLayoutRequest(sessionTs)); });
+            }
+        });
+    }
+
+    @Override
+    public void onNavLayout(boolean leftRight) {
+        navLeftRight = leftRight;
+        runOnUiThread(this::updateArrows);
+    }
+
+    /**
+     * UV-K1: UP / DOWN keys printed as left / right arrows, "UV-K1" on the model labels.
+     * UV-K5: up / down, as before. Manual choice first, else the radio's answer, else
+     * the last one (▲ ▼ until a radio has answered). Only the print changes: the keys
+     * still send KEY_UP / KEY_DOWN and the firmware applies SET_NAV itself.
+     */
+    private void updateArrows() {
+        Boolean fromRadio = navLeftRight;
+        if ("k1".equals(arrowsPref)) arrowsHorizontal = true;
+        else if ("k5".equals(arrowsPref)) arrowsHorizontal = false;
+        else if (fromRadio != null) arrowsHorizontal = fromRadio;
+        for (KeyButton k : keys) k.setHorizontal(arrowsHorizontal);
+        updateModelLabels();
+    }
+
+    /** Skin text naming the radio, with the model the arrows are printed for. */
+    private String forModel(String text) {
+        return text == null || !arrowsHorizontal ? text : text.replace("UV-K5", "UV-K1");
+    }
+
+    private void updateModelLabels() {
+        if (model == null) return;
+        model.setText(forModel(skin.model));
+        lcdPlacard.setText(forModel(skin.lcdPlacard));
     }
 
     private void setFirmwareVersion(String version) {
         firmwareVersion = version;
-        if (firmware != null) updateFirmware();
+        if (firmware != null) {
+            updateFirmware();
+            fitBrandRow();
+        }
+    }
+
+    /**
+     * Brand row text at full size, shrunk together (down to 70 %) when the row is too
+     * narrow for it (360 dp phones, large system font), the model name dropped last.
+     */
+    private void fitBrandRow() {
+        if (mode == null || mode == Mode.LCD_ONLY) return;
+        // the room the parent gives (the row itself may wrap its content)
+        if (!(brand.getParent() instanceof View)) return;
+        View parent = (View) brand.getParent();
+        ViewGroup.MarginLayoutParams blp = (ViewGroup.MarginLayoutParams) brand.getLayoutParams();
+        int avail = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight()
+                - blp.leftMargin - blp.rightMargin - brand.getPaddingLeft() - brand.getPaddingRight();
+        if (avail <= 0) return; // not laid out yet: the layout listener calls back
+        String key = mode + " " + skin.id + " " + avail + " " + caption.getText() + " " + firmware.getText()
+                + " " + model.getText();
+        if (key.equals(brandFitKey)) return;
+        brandFitKey = key;
+        boolean merged = mode == Mode.LANDSCAPE && skin.mergedRowLandscape;
+        // merged row: the model name is on the LCD placard instead
+        boolean showModel = skin.model != null && !skin.modelHidden && !merged;
+        // a smaller brand plate leaves room for the status in the merged row
+        float brandSp = merged ? 15 : 18;
+        model.setVisibility(showModel ? View.VISIBLE : View.GONE);
+        setBrandScale(brandSp, 1f);
+        int need = brandRowWidth();
+        if (need <= avail) return;
+        // the plate paddings don't shrink with the text: step down until it fits
+        for (float scale = 0.95f; scale >= 0.69f; scale -= 0.05f) {
+            setBrandScale(brandSp, scale);
+            if (brandRowWidth() <= avail) return;
+        }
+        if (showModel) model.setVisibility(View.GONE);
+    }
+
+    private void setBrandScale(float brandSp, float scale) {
+        brandName.setTextSize(TypedValue.COMPLEX_UNIT_SP, brandSp * scale);
+        model.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16 * scale);
+        caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10 * scale);
+        firmware.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10 * scale);
+    }
+
+    /** Natural width of the brand row, without the parts that stretch or shrink (spacer, merged status). */
+    private int brandRowWidth() {
+        int w = 0;
+        int unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        for (int i = 0; i < brand.getChildCount(); i++) {
+            View c = brand.getChildAt(i);
+            if (c.getVisibility() == View.GONE || c == brandSpacer || c == statusGroup) continue;
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) c.getLayoutParams();
+            if (lp.width > 0) {
+                w += lp.width;
+            } else {
+                c.measure(unspecified, unspecified);
+                w += c.getMeasuredWidth();
+            }
+            w += lp.leftMargin + lp.rightMargin;
+        }
+        return w;
     }
 
     /**
@@ -461,6 +591,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         fwLp.setMargins(0, 0, dp(8), 0);
         brand.addView(firmware, fwLp);
         brand.addView(caption);
+        // refit after each layout; fitBrandRow() only acts when something changed
+        brand.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(this::fitBrandRow));
 
         lcdCaption = new TextView(this);
         lcdCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -585,12 +717,13 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             header.addView(gear, new LinearLayout.LayoutParams(dp(32), dp(32)));
         }
         brandSpacer.setVisibility(skin.model != null && !merged ? View.VISIBLE : View.GONE);
-        // a smaller brand plate leaves room for the status in the merged row
-        brandName.setTextSize(TypedValue.COMPLEX_UNIT_SP, merged ? 15 : 18);
         updateFirmware();
-        // merged row: the model name is on the LCD placard instead
+        // full-size defaults, then shrunk by fitBrandRow() if the row turns out too narrow
         model.setVisibility(skin.model != null && !skin.modelHidden && !merged ? View.VISIBLE : View.GONE);
-        lcdPlacard.setText(skin.lcdPlacard);
+        brandName.setTextSize(TypedValue.COMPLEX_UNIT_SP, merged ? 15 : 18);
+        brandFitKey = null;
+        fitBrandRow();
+        lcdPlacard.setText(forModel(skin.lcdPlacard));
         keypadPlacard.setText(skin.keypadPlacard);
         lcdPlacard.setTextColor(skin.statusText);
         keypadPlacard.setTextColor(skin.statusText);
@@ -715,6 +848,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private KeyButton key(int code, String label, String sub, String badge) {
         boolean repeat = code == K5ViewerProtocol.KEY_UP || code == K5ViewerProtocol.KEY_DOWN;
         KeyButton k = new KeyButton(this, code, label, sub, badge, repeat, this::sendKey);
+        k.setHorizontal(arrowsHorizontal);
         keys.add(k);
         return k;
     }
@@ -725,13 +859,39 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         return getSharedPreferences("k5viewer", MODE_PRIVATE);
     }
 
+    private static final int GROUP_ARROWS_MENU = 1;
+    private static final int GROUP_ARROWS = 2;
+    private static final int ID_ARROWS = 100;
+
+    private void setArrowsPref(String choice) {
+        arrowsPref = choice;
+        prefs().edit().putString(PREF_ARROWS, choice).apply();
+        updateArrows();
+        // back to auto during a session: ask the radio if it has not answered yet
+        UsbCdcLink l = link;
+        if ("auto".equals(choice) && navLeftRight == null && l != null && firmwareVersion != null) {
+            io.execute(() -> l.write(K5ViewerProtocol.navLayoutRequest(sessionTs)));
+        }
+    }
+
     private void showSkinMenu(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor, Gravity.END);
         for (int i = 0; i < Skin.ALL.length; i++) {
             menu.getMenu().add(Menu.NONE, i, i, Skin.ALL[i].title).setChecked(Skin.ALL[i] == skin);
         }
         menu.getMenu().setGroupCheckable(Menu.NONE, true, true);
+        // Arrow keys: auto (from the radio) or forced to one model
+        android.view.SubMenu arrows = menu.getMenu().addSubMenu(GROUP_ARROWS_MENU, Menu.NONE, Skin.ALL.length, "Arrow keys");
+        for (int i = 0; i < ARROW_CHOICES.length; i++) {
+            arrows.add(GROUP_ARROWS, ID_ARROWS + i, i, ARROW_TITLES[i]).setChecked(ARROW_CHOICES[i].equals(arrowsPref));
+        }
+        arrows.setGroupCheckable(GROUP_ARROWS, true, true);
         menu.setOnMenuItemClickListener(item -> {
+            if (item.hasSubMenu()) return false;
+            if (item.getGroupId() == GROUP_ARROWS) {
+                setArrowsPref(ARROW_CHOICES[item.getItemId() - ID_ARROWS]);
+                return true;
+            }
             skin = Skin.ALL[item.getItemId()];
             prefs().edit().putString(PREF_SKIN, skin.id).apply();
             applySkin();
@@ -744,12 +904,21 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
     private void applySkin() {
         GradientDrawable bodyBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.bodyGradient);
-        bodyBg.setCornerRadius(dp(skin.bodyRadiusDp));
-        // Room for the big screws under the keypad
-        body.setPadding(dp(16), dp(12), dp(16), dp(skin.hexScrews ? 34 : 16));
+        if (skin.bodyCornersDp != null) {
+            float[] radii = new float[8];
+            for (int i = 0; i < 4; i++) radii[2 * i] = radii[2 * i + 1] = dp(skin.bodyCornersDp[i]);
+            bodyBg.setCornerRadii(radii);
+        } else {
+            bodyBg.setCornerRadius(dp(skin.bodyRadiusDp));
+        }
+        // Room for the big screws under the keypad, and for the power switch strip
+        body.setPadding(dp(16), dp(12) + (skin.powerStrip ? dp(PocketArt.STRIP_DP) : 0),
+                dp(16), dp(skin.hexScrews ? 34 : 16));
         if (skin.panelGradient == null) {
             bodyBg.setStroke(dp(3), skin.bodyStroke);
-            body.setBackground(bodyBg);
+            body.setBackground(skin.powerStrip
+                    ? new LayerDrawable(new Drawable[]{bodyBg, new PocketArt.PowerStrip(getResources().getDisplayMetrics().density)})
+                    : bodyBg);
         } else {
             // Lighter outer frame around a darker inner panel
             bodyBg.setStroke(dp(1), skin.bodyStroke);
@@ -798,11 +967,10 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             brandName.setBackground(null);
             brandName.setPadding(0, 0, 0, 0);
         }
-        model.setVisibility(skin.model != null && !skin.modelHidden ? View.VISIBLE : View.GONE);
         // A weighted spacer would stretch the row to the full width
         brandSpacer.setVisibility(skin.model != null && !(mode == Mode.LANDSCAPE && skin.mergedRowLandscape) ? View.VISIBLE : View.GONE);
         for (View screw : brandScrews) screw.setVisibility(skin.brandScrews ? View.VISIBLE : View.GONE);
-        model.setText(skin.model);
+        model.setText(forModel(skin.model));
         model.setTextColor(skin.statusText);
         caption.setVisibility(skin.caption != null ? View.VISIBLE : View.GONE);
         caption.setText(skin.caption);
@@ -813,6 +981,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         plate.setCornerRadius(dp(3));
         plate.setStroke(dp(1), skin.brandStroke != 0 ? skin.brandStroke : 0xFF0E0F10);
         if (skin.brandBg != 0) caption.setTextColor(skin.brandText);
+        if (skin.captionText != 0) caption.setTextColor(skin.captionText);
         caption.setBackground(plate);
         firmware.setTypeface(caption.getTypeface());
         firmware.setTextColor(caption.getCurrentTextColor());
@@ -820,7 +989,11 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
         GradientDrawable bezelBg = new GradientDrawable();
         bezelBg.setColor(skin.bezelBg);
-        if (skin.panelGradient == null) {
+        if (skin.pocketBezel) {
+            bezel.setBackground(new PocketArt.Bezel(getResources().getDisplayMetrics().density, skin.bezelBg));
+            bezel.setPadding(dp(PocketArt.Bezel.SIDE_DP), dp(PocketArt.Bezel.TOP_DP),
+                    dp(PocketArt.Bezel.SIDE_DP), dp(PocketArt.Bezel.BOTTOM_DP));
+        } else if (skin.panelGradient == null) {
             bezelBg.setCornerRadius(dp(12));
             if (skin.bezelStroke != 0) bezelBg.setStroke(dp(2), skin.bezelStroke);
             bezel.setBackground(bezelBg);

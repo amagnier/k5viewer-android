@@ -59,6 +59,12 @@ final class KeyButton extends View {
     private boolean longSent;
     /** Wider than tall: thinner side margins so the key fills its cell's width. */
     private boolean wide;
+    /** Arrow keys printed left / right (UV-K1) instead of up / down (UV-K5). */
+    private boolean horizontal;
+    /** Cap colors of this key: the skin's, or its own for a lettered key (see {@link Skin#badgeCaps}). */
+    private int cap, capTop, capPressed;
+    /** Badge letter as printed by the current skin (null = none). */
+    private String badgeText;
 
     private final Runnable longPress = () -> {
         longSent = true;
@@ -101,6 +107,15 @@ final class KeyButton extends View {
         invalidate();
     }
 
+    /** UV-K1 print: the up key becomes a left arrow, the down key a right arrow. */
+    void setHorizontal(boolean horizontal) {
+        if (this.horizontal == horizontal) return;
+        this.horizontal = horizontal;
+        if (GLYPH_UP.equals(label)) setContentDescription(horizontal ? "Left" : "Up");
+        else if (GLYPH_DOWN.equals(label)) setContentDescription(horizontal ? "Right" : "Down");
+        invalidate();
+    }
+
     void setLabelScale(float scale) {
         labelScale = scale;
         invalidate();
@@ -108,6 +123,18 @@ final class KeyButton extends View {
 
     void setSkin(Skin skin) {
         this.skin = skin;
+        int b = badge != null && badge.length() == 1 ? badge.charAt(0) - 'A' : -1;
+        badgeText = badge;
+        if (skin.badgeLabels != null) badgeText = b >= 0 && b < skin.badgeLabels.length ? skin.badgeLabels[b] : null;
+        if (skin.badgeCaps != null && b >= 0 && 3 * b + 2 < skin.badgeCaps.length) {
+            cap = skin.badgeCaps[3 * b];
+            capTop = skin.badgeCaps[3 * b + 1];
+            capPressed = skin.badgeCaps[3 * b + 2];
+        } else {
+            cap = skin.keyCap;
+            capTop = skin.keyCapTop;
+            capPressed = skin.keyCapPressed;
+        }
         Typeface bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
         boolean italic = skin.keyItalic && label.length() > 1;
         mainPaint.setColor(skin.keyPrint);
@@ -172,12 +199,22 @@ final class KeyButton extends View {
             drawAnnunciator(canvas, w, h);
             return;
         }
+        if (skin.sidePills && isSideKey()) {
+            drawSidePill(canvas, w, h);
+            return;
+        }
         // unit: thickness of the rim, ring and edges; margin: free space around the key
         float unit = Math.min(w, h) * 0.07f;
         float margin = Math.min(w, h) * 0.12f;
         float drop = skin.keyFlat ? 0 : unit * 0.6f;
         float marginX = wide ? Math.min(w, h) * 0.04f : margin;
         rect.set(marginX, margin, w - marginX, h - margin - drop);
+        if (skin.keyRound) {
+            // a circle centered in the cell, as large as fits
+            float d = Math.min(rect.width(), rect.height());
+            float cx = rect.centerX(), cy = rect.centerY();
+            rect.set(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2);
+        }
         float r = rect.height() * skin.keyRadius;
 
         capPaint.setShader(null);
@@ -193,12 +230,12 @@ final class KeyButton extends View {
             canvas.drawRoundRect(rect.left, rect.top + drop, rect.right, rect.bottom + drop, r, r, capPaint);
             if (pressed) rect.offset(0, drop);
         }
-        if (pressed || skin.keyCapTop == skin.keyCap) {
-            capPaint.setColor(pressed ? skin.keyCapPressed : skin.keyCap);
+        if (pressed || capTop == cap) {
+            capPaint.setColor(pressed ? capPressed : cap);
         } else {
             // lit from above: lighter at the top edge
             capPaint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
-                    skin.keyCapTop, skin.keyCap, Shader.TileMode.CLAMP));
+                    capTop, cap, Shader.TileMode.CLAMP));
         }
         canvas.drawRoundRect(rect, r, r, capPaint);
         capPaint.setShader(null);
@@ -292,6 +329,47 @@ final class KeyButton extends View {
         }
     }
 
+    private boolean isSideKey() {
+        return key == K5ViewerProtocol.KEY_SIDE1 || key == K5ViewerProtocol.KEY_SIDE2;
+    }
+
+    /**
+     * A slim rubber pill tilted up to the right, its name printed on the body under it,
+     * like a game console's SELECT / START buttons.
+     */
+    private void drawSidePill(Canvas canvas, float w, float h) {
+        float thick = Math.min(h * 0.30f, w * 0.12f);
+        float len = Math.min(thick * 3.6f, w * 0.7f);
+        float cx = w / 2, cy = h * 0.34f;
+        float drop = thick * 0.14f;
+        canvas.save();
+        canvas.rotate(-25, cx, cy);
+        rect.set(cx - len / 2, cy - thick / 2, cx + len / 2, cy + thick / 2);
+        float r = thick / 2;
+        capPaint.setShader(null);
+        // shadow under the pill, then the pill, sunk into it while pressed
+        capPaint.setColor(0x55000000);
+        canvas.drawRoundRect(rect.left, rect.top + drop, rect.right, rect.bottom + drop, r, r, capPaint);
+        if (pressed) rect.offset(0, drop * 0.7f);
+        capPaint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
+                pressed ? 0xFF77767E : 0xFFA9A8B0, pressed ? 0xFF64636A : 0xFF85848C, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, r, r, capPaint);
+        capPaint.setShader(null);
+        strokePaint.setColor(0x66000000);
+        strokePaint.setStrokeWidth(Math.max(1f, thick * 0.06f));
+        canvas.drawRoundRect(rect, r, r, strokePaint);
+        canvas.restore();
+
+        int print = subPaint.getColor();
+        subPaint.setColor(skin.sidePillPrint);
+        subPaint.setTextSize(Math.min(h * 0.20f, thick * 0.75f));
+        subPaint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(label, cx, h * 0.97f - subPaint.descent(), subPaint);
+        subPaint.setTextAlign(Paint.Align.LEFT);
+        subPaint.setColor(print);
+        strokePaint.setColor(skin.keyPrint);
+    }
+
     /** Lays out main label, sub-label and badge as one centered group. */
     private void drawPrint(Canvas canvas, RectF cap) {
         float h = cap.height() * PRINT_SCALE;
@@ -315,7 +393,7 @@ final class KeyButton extends View {
         } else {
             for (String line : subLines) subW = Math.max(subW, subPaint.measureText(line));
         }
-        float badgeS = badge != null ? h * 0.34f : 0;
+        float badgeS = badgeText != null ? h * 0.34f : 0;
         float gap = h * 0.07f;
         float total = mainW + (subW > 0 ? gap + subW : 0) + (badgeS > 0 ? gap * 0.6f + badgeS : 0);
 
@@ -356,7 +434,7 @@ final class KeyButton extends View {
             x += subW;
         }
 
-        if (badgeS > 0) {
+        if (badgeS > 0 && badgeText != null) {
             x += gap * 0.6f;
             // M carries its badge raised, the others lowered, as printed on the radio
             float top = key == K5ViewerProtocol.KEY_MENU ? cy - h * 0.36f : cy - h * 0.02f;
@@ -408,7 +486,9 @@ final class KeyButton extends View {
         mainPaint.setTextAlign(Paint.Align.LEFT);
         subPaint.setTextAlign(Paint.Align.LEFT);
 
-        if (badge != null) {
+        if (badgeText != null && skin.badgeOutside != 0) {
+            drawOutsideBadge(canvas, cap);
+        } else if (badgeText != null) {
             float s = Math.min(cap.height(), cap.width()) * 0.18f;
             float pad = s * 0.45f;
             drawBadge(canvas, cap.right - pad - s, cap.top + pad, s);
@@ -434,28 +514,30 @@ final class KeyButton extends View {
 
     private void drawChevron(Canvas canvas, float x, float cy, float width, float h, boolean up) {
         float half = h * 0.12f;
-        if (skin.keyAnnunciator) {
-            // solid triangle, glowing like the legends
-            half *= 1.5f;
-            path.reset();
+        boolean solid = skin.keyAnnunciator;
+        // solid triangle, glowing like the legends
+        if (solid) half *= 1.5f;
+        float cx = x + width / 2;
+        path.reset();
+        if (horizontal) {
+            // same chevron turned a quarter: up -> left, down -> right
+            float hw = width / 2;
+            float tip = up ? cx - half : cx + half;
+            float base = up ? cx + half : cx - half;
+            path.moveTo(base, cy - hw);
+            path.lineTo(tip, cy);
+            path.lineTo(base, cy + hw);
+        } else {
             path.moveTo(x, up ? cy + half : cy - half);
-            path.lineTo(x + width / 2, up ? cy - half : cy + half);
+            path.lineTo(cx, up ? cy - half : cy + half);
             path.lineTo(x + width, up ? cy + half : cy - half);
+        }
+        if (solid) {
             path.close();
             canvas.drawPath(path, mainPaint);
             return;
         }
         strokePaint.setStrokeWidth(h * 0.09f);
-        path.reset();
-        if (up) {
-            path.moveTo(x, cy + half);
-            path.lineTo(x + width / 2, cy - half);
-            path.lineTo(x + width, cy + half);
-        } else {
-            path.moveTo(x, cy - half);
-            path.lineTo(x + width / 2, cy + half);
-            path.lineTo(x + width, cy - half);
-        }
         canvas.drawPath(path, strokePaint);
     }
 
@@ -467,7 +549,27 @@ final class KeyButton extends View {
         subPaint.setTextSize(size * 0.72f);
         subPaint.setTextAlign(Paint.Align.CENTER);
         float base = tmp.centerY() - (subPaint.descent() + subPaint.ascent()) / 2;
-        canvas.drawText(badge, tmp.centerX(), base, subPaint);
+        canvas.drawText(badgeText, tmp.centerX(), base, subPaint);
+        subPaint.setTextAlign(Paint.Align.LEFT);
+    }
+
+    /** Large letter past the cap's top-right corner, in a notch of the body color cut into the cap. */
+    private void drawOutsideBadge(Canvas canvas, RectF cap) {
+        float size = Math.min(cap.height(), cap.width()) * 0.30f;
+        // on the rounded corner (45 degrees), nudged outward so the notch bites into the cap
+        float rr = Math.min(cap.height() * skin.keyRadius, cap.width() / 2);
+        float in = rr * 0.29f - size * 0.22f;
+        float cx = Math.min(cap.right - in, getWidth() - size * 0.62f);
+        float cy = Math.max(cap.top + in, size * 0.62f);
+        capPaint.setShader(null);
+        capPaint.setColor(skin.bodyGradient[skin.bodyGradient.length / 2]);
+        canvas.drawCircle(cx, cy, size * 0.62f, capPaint);
+        subPaint.setTextSize(size);
+        subPaint.setTextAlign(Paint.Align.CENTER);
+        int print = subPaint.getColor();
+        subPaint.setColor(skin.badgeOutside);
+        canvas.drawText(badgeText, cx, cy - (subPaint.descent() + subPaint.ascent()) / 2, subPaint);
+        subPaint.setColor(print);
         subPaint.setTextAlign(Paint.Align.LEFT);
     }
 

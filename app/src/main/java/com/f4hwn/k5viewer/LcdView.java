@@ -21,6 +21,8 @@ final class LcdView extends View {
 
     static final int THEME_AMBER = 1;
     static final int THEME_DARK = 3;
+    static final int THEME_PLAYER = 5;
+    static final int THEME_DMG = 6;
 
     // {background, pixel} pairs; a pixel color with alpha lets the backlight show through
     private static final int[][] THEMES = {
@@ -29,6 +31,8 @@ final class LcdView extends View {
             {0xFF9FD86B, 0xFF14240A}, // green
             {0xFF101418, 0xFF7FD4FF}, // dark
             {0xFFF08A24, 0xC0301404}, // orange, pixels slightly see-through (75 %)
+            {0xFF000000, 0xFF00E81A}, // media player: phosphor green on black
+            {0xFFA3AA68, 0xFF2C3320}, // handheld game console: dark olive on grey-green, dot matrix
     };
 
     private final byte[] frame = new byte[K5ViewerProtocol.FRAME_SIZE];
@@ -129,6 +133,17 @@ final class LcdView extends View {
                 canvas.drawRect(colEdge[start], top, colEdge[x], bottom, pixelPaint);
             }
         }
+        if (theme == THEME_DMG) drawDotGaps(canvas, bg);
+    }
+
+    /** Thin backlight-colored lines between the pixels, so they read as separate dots. */
+    private void drawDotGaps(Canvas canvas, int bg) {
+        float cell = (float) (colEdge[W] - colEdge[0]) / W;
+        if (cell < 3) return; // too small to show a gap
+        pixelPaint.setColor(bg);
+        float g = Math.max(1, Math.round(cell * 0.10f));
+        for (int i = 1; i < W; i++) canvas.drawRect(colEdge[i] - g / 2, rowEdge[0], colEdge[i] + g / 2, rowEdge[H], pixelPaint);
+        for (int i = 1; i < H; i++) canvas.drawRect(colEdge[0], rowEdge[i] - g / 2, colEdge[W], rowEdge[i] + g / 2, pixelPaint);
     }
 
     // ---- Placeholder, drawn in LCD pixels ----
