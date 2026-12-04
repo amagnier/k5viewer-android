@@ -23,6 +23,7 @@ final class LcdView extends View {
     static final int THEME_DARK = 3;
     static final int THEME_PLAYER = 5;
     static final int THEME_DMG = 6;
+    static final int THEME_HIGH_CONTRAST = 7;
 
     // {background, pixel} pairs; a pixel color with alpha lets the backlight show through
     private static final int[][] THEMES = {
@@ -33,6 +34,7 @@ final class LcdView extends View {
             {0xFFF08A24, 0xC0301404}, // orange, pixels slightly see-through (75 %)
             {0xFF000000, 0xFF00E81A}, // media player: phosphor green on black
             {0xFFA3AA68, 0xFF2C3320}, // handheld game console: dark olive on grey-green, dot matrix
+            {0xFFFFFFFF, 0xFF000000}, // high contrast: pure black on pure white (21:1)
     };
 
     private final byte[] frame = new byte[K5ViewerProtocol.FRAME_SIZE];

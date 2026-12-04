@@ -52,7 +52,7 @@ final class KeyButton extends View {
     private final RectF window = new RectF();
     private final Path path = new Path();
 
-    private Skin skin = Skin.HANDHELD;
+    private Skin skin = Skin.UV_K1;
     private boolean pressed;
     /** Extra scale for this key's main label (e.g. the wide, short side keys). */
     private float labelScale = 1f;
@@ -99,7 +99,7 @@ final class KeyButton extends View {
         strokePaint.setStrokeCap(Paint.Cap.ROUND);
         strokePaint.setStrokeJoin(Paint.Join.ROUND);
         setContentDescription(label + (subLabel == null ? "" : " " + subLabel.replace('\n', ' ')));
-        setSkin(Skin.HANDHELD);
+        setSkin(Skin.UV_K1);
     }
 
     void setWide(boolean wide) {

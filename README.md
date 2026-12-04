@@ -16,7 +16,7 @@ the radio reports.
 
 | Theme | Portrait | Landscape (rotated left) | LCD only (rotated right) |
 |---|---|---|---|
-| Handheld | <img src="docs/screenshots/handheld-portrait.png" width="160"> | <img src="docs/screenshots/handheld-landscape.png" width="356"> | <img src="docs/screenshots/handheld-lcd-only.png" width="356"> |
+| UV-K1 | <img src="docs/screenshots/uvk1-portrait.png" width="160"> | <img src="docs/screenshots/uvk1-landscape.png" width="356"> | <img src="docs/screenshots/uvk1-lcd-only.png" width="356"> |
 | Desk transceiver | <img src="docs/screenshots/desk-portrait.png" width="160"> | <img src="docs/screenshots/desk-landscape.png" width="356"> | <img src="docs/screenshots/desk-lcd-only.png" width="356"> |
 | Cockpit | <img src="docs/screenshots/cockpit-portrait.png" width="160"> | <img src="docs/screenshots/cockpit-landscape.png" width="356"> | <img src="docs/screenshots/cockpit-lcd-only.png" width="356"> |
 

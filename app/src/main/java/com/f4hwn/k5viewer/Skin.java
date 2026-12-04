@@ -156,7 +156,7 @@ final class Skin {
     }
 
     /** The UV-K1 / K5 V3 handheld: gunmetal faceplate between rubber grips, glossy black keys, white print. */
-    static final Skin HANDHELD = new Skin("handheld", "Handheld",
+    static final Skin UV_K1 = new Skin("uvk1", "UV-K1",
             new int[]{0xFF2A2B2D, 0xFF1D1E20, 0xFF151617}, 0xFF0A0A0B, 28,
             0xFFE4E3DF, 0xFFE4E3DF,
             0xFFF6F6F4, 0xFF0C0D0E, 0xFF2E3032, true,
@@ -174,16 +174,16 @@ final class Skin {
             0xFFF6F7F8, 0xFFD2D5D9, 0.26f, false, true);
 
     static {
-        HANDHELD.keyPrintScale = 0.85f;
-        HANDHELD.keyHighlight = 0x26FFFFFF;
-        HANDHELD.panelGradient = new int[]{0xFF7C7A75, 0xFF67655F, 0xFF57554F};
-        HANDHELD.panelInsetX = 10;
-        HANDHELD.screws = true;
-        HANDHELD.hexScrews = true;
-        HANDHELD.lcdTheme = 0; // white backlight
-        HANDHELD.brandScrews = true;
-        HANDHELD.brandHiddenLandscape = true;
-        HANDHELD.topBanner = true;
+        UV_K1.keyPrintScale = 0.85f;
+        UV_K1.keyHighlight = 0x26FFFFFF;
+        UV_K1.panelGradient = new int[]{0xFF7C7A75, 0xFF67655F, 0xFF57554F};
+        UV_K1.panelInsetX = 10;
+        UV_K1.screws = true;
+        UV_K1.hexScrews = true;
+        UV_K1.lcdTheme = 0; // white backlight
+        UV_K1.brandScrews = true;
+        UV_K1.brandHiddenLandscape = true;
+        UV_K1.topBanner = true;
         DESK.keyFlat = true;
         DESK.keyHighlight = 0x18FFFFFF;
         DESK.keyPrintScale = 0.84f;
@@ -292,10 +292,31 @@ final class Skin {
         POCKET.keyLandscapeWide = true;
     }
 
-    static final Skin[] ALL = {HANDHELD, DESK, COCKPIT, PLAYER, POCKET};
+    /**
+     * Maximum legibility: pure black faceplate, pure white flat keys with bold black print
+     * (21:1), a bright yellow pressed state, white outlines and a black-on-white LCD.
+     */
+    static final Skin HIGH_CONTRAST = new Skin("contrast", "High contrast",
+            new int[]{0xFF000000, 0xFF000000, 0xFF000000}, 0xFFFFFFFF, 12,
+            0xFFFFFFFF, 0xFFFFFFFF,
+            0xFFFFFFFF, 0xFF000000, 0xFFFFFFFF, false,
+            0xFF000000, 0xFFFFFFFF,
+            0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFD600, 0xFF000000, 0,
+            0xFF000000, 0xFF000000, 0.18f, false, true);
+
+    static {
+        HIGH_CONTRAST.keyFlat = true;
+        HIGH_CONTRAST.keyBoldPrint = true;
+        HIGH_CONTRAST.keySubCaps = true;
+        HIGH_CONTRAST.keyPrintScale = 0.95f;
+        HIGH_CONTRAST.keyLandscapeWide = true;
+        HIGH_CONTRAST.lcdTheme = LcdView.THEME_HIGH_CONTRAST;
+    }
+
+    static final Skin[] ALL = {UV_K1, DESK, COCKPIT, PLAYER, POCKET, HIGH_CONTRAST};
 
     static Skin byId(String id) {
         for (Skin s : ALL) if (s.id.equals(id)) return s;
-        return HANDHELD;
+        return UV_K1;
     }
 }
