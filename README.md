@@ -20,6 +20,23 @@ the radio reports.
 | Desk transceiver | <img src="docs/screenshots/desk-portrait.png" width="160"> | <img src="docs/screenshots/desk-landscape.png" width="356"> | <img src="docs/screenshots/desk-lcd-only.png" width="356"> |
 | Cockpit | <img src="docs/screenshots/cockpit-portrait.png" width="160"> | <img src="docs/screenshots/cockpit-landscape.png" width="356"> | <img src="docs/screenshots/cockpit-lcd-only.png" width="356"> |
 
+## Start-up animations
+
+Each theme plays a short animation on the LCD when the app starts, inspired by
+what the theme looks like. They are skipped when the system's animations are
+turned off, and not replayed when the screen is rotated. All of them are also on
+one page: [docs/boot-animations/index.html](docs/boot-animations/index.html).
+
+| Theme | Animation | |
+|---|---|---|
+| UV-K1 | A cat runs in, leaps over a little handheld radio and sits; then the brand and the model | <img src="docs/boot-animations/uvk1.gif" width="260"> |
+| Desk transceiver | A wireframe 3D surface plot rising from flat, its peak and trough circling as the view turns | <img src="docs/boot-animations/desk.gif" width="260"> |
+| Cockpit | A radar sweep lighting up echoes, beside the built-in self test ending in READY | <img src="docs/boot-animations/cockpit.gif" width="260"> |
+| Quansheng-amp | A scrolling title over a dancing 16-band spectrum analyzer | <img src="docs/boot-animations/player.gif" width="260"> |
+| Quansheng Boy | The power-on screen: the brand in heavy type creeps down to the middle, then a registered mark | <img src="docs/boot-animations/pocket.gif" width="260"> |
+| Wrist terminal | The CRT warms up, the boot log types out and a field operator waves at the READY prompt | <img src="docs/boot-animations/wrist.gif" width="260"> |
+| High contrast | The model in large letters and a filling progress bar, with no flashing | <img src="docs/boot-animations/contrast.gif" width="260"> |
+
 ## Requirements
 
 - Firmware built with `ENABLE_FEAT_F4HWN_K5VIEWER` and `ENABLE_USB`. Every

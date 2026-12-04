@@ -16,9 +16,9 @@ final class BootAnimation {
     static final int RADAR = 2;
     /** Desktop media player: a scrolling title over a dancing spectrum analyzer. */
     static final int SPECTRUM = 3;
-    /** Handheld console: the brand drops slowly from the top to the middle. */
-    static final int LOGO_DROP = 4;
-    /** Field computer: the CRT warms up, then the boot log types itself out. */
+    /** Handheld console: the power-on screen, the brand creeping down to the middle. */
+    static final int BOOT_SCROLL = 4;
+    /** Field computer: the CRT warms up, the boot log types itself out and the operator waves. */
     static final int TERMINAL = 5;
     /** High contrast: the model name and a progress bar; no motion beyond the bar, no flashing. */
     static final int PROGRESS = 6;
@@ -33,7 +33,7 @@ final class BootAnimation {
             case SURFACE: return surfacePlot(r, t);
             case RADAR: return radar(r, t);
             case SPECTRUM: return spectrum(r, t);
-            case LOGO_DROP: return logoDrop(r, t, model);
+            case BOOT_SCROLL: return bootScroll(r, t);
             case TERMINAL: return terminal(r, t);
             case PROGRESS: return progress(r, t, model);
             default: return false;
@@ -285,35 +285,159 @@ final class BootAnimation {
 
     // ---- Handheld console ----
 
-    private static boolean logoDrop(Raster r, long t, String model) {
-        // whole pixel steps, slowly, from above the screen to the middle
-        int end = 18;
-        int y = Math.min(end, -14 + (int) (t / 55));
-        r.textCentered("QUANSHENG", y, 2);
-        if (y == end) {
-            long landed = t - (end + 14) * 55L;
-            // a small sparkle on the last letter, right after it lands
-            if (landed > 150 && landed < 450) {
-                int sx = (Raster.W + Raster.textWidth("QUANSHENG", 2)) / 2 + 2, sy = end - 3;
-                r.line(sx - 2, sy, sx + 2, sy);
-                r.line(sx, sy - 2, sx, sy + 2);
+    private static final String BRAND = "QUANSHENG";
+    private static final String[] REGISTERED = {
+            "..###..",
+            ".#...#.",
+            "#.##..#",
+            "#.#.#.#",
+            "#.##..#",
+            "#.#.#.#",
+            ".#...#.",
+            "..###..",
+    };
+    private static final int SCROLL_STEP_MS = 55;
+
+    /**
+     * After the handheld console's power-on screen: on a blank screen the brand, in heavy
+     * type, creeps down one pixel at a time from above the top edge and stops in the middle;
+     * then a small registered mark appears beside it.
+     */
+    private static boolean bootScroll(Raster r, long t) {
+        int w = Raster.textWidth(BRAND, 2) + 1, h = 14;
+        int x0 = (Raster.W - w) / 2, end = (Raster.H - h) / 2 - 2;
+        int y = Math.min(end, -h + (int) (t / SCROLL_STEP_MS));
+        heavyText(r, BRAND, x0, y);
+        long stopped = t - (long) (end + h) * SCROLL_STEP_MS;
+        if (stopped > 120) r.blit(REGISTERED, x0 + w + 1, end - 2);
+        return stopped < 1300;
+    }
+
+    /** The 5 x 7 font at twice the size, each stroke one pixel wider: a heavy, blocky wordmark. */
+    private static void heavyText(Raster r, String text, int x, int y) {
+        Raster thin = new Raster(new byte[K5ViewerProtocol.FRAME_SIZE]);
+        // drawn lower down so a wordmark partly above the top edge keeps its hidden rows
+        int shift = 20;
+        thin.text(text, x, y + shift, 2);
+        for (int j = 0; j < Raster.H; j++) {
+            for (int i = 0; i < Raster.W; i++) {
+                if (thin.get(i, j) || thin.get(i - 1, j)) r.set(i, j - shift);
             }
-            if (landed > 400) r.textCentered(model, 42, 1);
         }
-        return t < 3200;
     }
 
     // ---- Field computer ----
 
+    // short lines, leaving the right side of the screen to the operator
     private static final String[] LOG = {
-            "FIELD TERMINAL MK K5",
-            "MEM CHECK.....64K OK",
-            "RF MODULE.........OK",
-            "LCD 128X64........OK",
-            "USB LINK.....STANDBY",
+            "FIELD TERM K5",
+            "MEM..64K   OK",
+            "RF MODULE  OK",
+            "LCD 128X64 OK",
+            "USB...STANDBY",
             "> READY",
     };
-    private static final int CHAR_MS = 16, LINE_PAUSE_MS = 110, WARMUP_MS = 500;
+    private static final int CHAR_MS = 22, LINE_PAUSE_MS = 110, WARMUP_MS = 500;
+    private static final int OPERATOR_X = 81, OPERATOR_Y = 2, OPERATOR_SCAN_MS = 600, WAVE_MS = 220;
+
+    // the field operator: a headset with an antenna and a mic, a jumpsuit with a radio in the
+    // chest pocket; arms down, then waving (23 x 30, drawn twice the size)
+    private static final String[] OPERATOR_DOWN = {
+            "........#..............",
+            ".......###.............",
+            "........#..............",
+            "......########.........",
+            ".....#........#........",
+            "....#..........#.......",
+            "...##..........##......",
+            "..###..##..##..###.....",
+            "..###..##..##..###.....",
+            "..###..........###.....",
+            "...###.#....#..##......",
+            "....#.#.####...#.......",
+            ".....#........#........",
+            "......########.........",
+            ".........##............",
+            ".....##########........",
+            "....#....##....##......",
+            "...#.#...##....#.#.....",
+            "...#.#.........#.#.....",
+            "...#.#.####....#.#.....",
+            "...#.#.#..#....#.#.....",
+            "...#.#.####....#.#.....",
+            "...##.#........###.....",
+            ".....##########........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            "....##...##...##.......",
+            "...###...##...###......",
+    };
+    private static final String[] OPERATOR_WAVE_A = {
+            "........#..............",
+            ".......###.............",
+            "........#..............",
+            "......########.........",
+            ".....#........#........",
+            "....#..........#.......",
+            "...##..........##......",
+            "..###..##..##..###.#.#.",
+            "..###..##..##..###.###.",
+            "..###..........###.###.",
+            "...###.#....#..##..###.",
+            "....#.#.####...#...#...",
+            ".....#........#...#....",
+            "......########....#....",
+            ".........##......#.....",
+            ".....##########..#.....",
+            "....#....##....##......",
+            "...#.#...##....#.......",
+            "...#.#.........#.......",
+            "...#.#.####....#.......",
+            "...#.#.#..#....#.......",
+            "...#.#.####....#.......",
+            "...##.#........#.......",
+            ".....##########........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            "....##...##...##.......",
+            "...###...##...###......",
+    };
+    private static final String[] OPERATOR_WAVE_B = {
+            "........#..............",
+            ".......###.............",
+            "........#..............",
+            "......########.........",
+            ".....#........#........",
+            "....#..........#.......",
+            "...##..........##......",
+            "..###..##..##..###..#.#",
+            "..###..##..##..###..###",
+            "..###..........###..###",
+            "...###.#....#..##...###",
+            "....#.#.####...#....#..",
+            ".....#........#....#...",
+            "......########....#....",
+            ".........##.......#....",
+            ".....##########..#.....",
+            "....#....##....##......",
+            "...#.#...##....#.......",
+            "...#.#.........#.......",
+            "...#.#.####....#.......",
+            "...#.#.#..#....#.......",
+            "...#.#.####....#.......",
+            "...##.#........#.......",
+            ".....##########........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            ".....#...##...#........",
+            "....##...##...##.......",
+            "...###...##...###......",
+    };
 
     private static boolean terminal(Raster r, long t) {
         if (t < 300) {
@@ -331,20 +455,27 @@ final class BootAnimation {
         long u = t - WARMUP_MS;
         long lineStart = 0;
         int y = 2;
+        boolean ready = true;
         for (String line : LOG) {
             long typed = (u - lineStart) / CHAR_MS;
-            if (typed < 0) break;
+            if (typed < 0) { ready = false; break; }
             int n = (int) Math.min(line.length(), typed);
             int end = r.text(line.substring(0, n), 2, y, 1);
             boolean typing = n < line.length();
             boolean lastLine = line == LOG[LOG.length - 1];
             // block cursor after the text being typed, blinking at the prompt
             if (typing || (lastLine && (u / 400) % 2 == 0)) r.fill(end + 1, y, 5, 7);
-            if (typing) break;
+            if (typing) { ready = false; break; }
             lineStart += line.length() * (long) CHAR_MS + LINE_PAUSE_MS;
             y += 10;
         }
-        return u < lineStart + 700;
+        long readyAt = lineStart;
+
+        // the operator, painted in from the top like the beam, then waving once the log is done
+        String[] pose = !ready ? OPERATOR_DOWN : ((u - readyAt) / WAVE_MS) % 2 == 0 ? OPERATOR_WAVE_A : OPERATOR_WAVE_B;
+        int rows = Math.min(pose.length, (int) (pose.length * u / OPERATOR_SCAN_MS));
+        r.blit(java.util.Arrays.copyOf(pose, rows), OPERATOR_X, OPERATOR_Y, 2);
+        return !ready || u < readyAt + 6 * WAVE_MS;
     }
 
     // ---- High contrast ----

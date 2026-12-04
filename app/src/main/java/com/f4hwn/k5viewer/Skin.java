@@ -319,7 +319,7 @@ final class Skin {
         POCKET.caption = "SUPER K5";
         POCKET.captionText = 0xFFE4E4EA;
         POCKET.lcdTheme = LcdView.THEME_DMG;
-        POCKET.bootAnimation = BootAnimation.LOGO_DROP;
+        POCKET.bootAnimation = BootAnimation.BOOT_SCROLL;
         POCKET.keyLandscapeWide = true;
     }
 
