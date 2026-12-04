@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K5 Viewer – start-up animations</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 20px 48px; background: #16181b; color: #e6e7e9;
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 26px; text-align: center; }
+  .lede { margin: 0 auto 32px; max-width: 640px; text-align: center; color: #a4a8ae; }
+  .grid { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto;
+          grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  figure { margin: 0; padding: 16px; background: #212428; border: 1px solid #2f3338; border-radius: 14px; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 6px;
+               image-rendering: pixelated; box-shadow: 0 0 0 6px #0b0c0d; margin-bottom: 14px; }
+  figcaption h2 { margin: 0; font-size: 17px; }
+  figcaption .anim { margin: 2px 0 6px; color: #8fc3ff; font-size: 13px; letter-spacing: .02em; }
+  figcaption p { margin: 0; color: #b5b9be; font-size: 14px; }
+  footer { margin-top: 36px; text-align: center; color: #6f747a; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Start-up animations</h1>
+<p class="lede">Each theme plays a short animation on the 128&nbsp;×&nbsp;64 LCD when the app starts,
+  inspired by what the theme looks like. Shown here in each theme's own backlight colors, looping.</p>
+
+<div class="grid">
+  <figure>
+    <img src="uvk1.gif" alt="A pixel cat runs in, leaps over a small handheld radio and sits, then QUANSHENG UV-K5 appears" width="520" height="264">
+    <figcaption><h2>UV-K1</h2><div class="anim">Jumping cat · 3.2 s</div>
+      <p>A cat runs in, leaps over a little handheld radio, lands and sits; then the brand and the model appear.</p></figcaption>
+  </figure>
+  <figure>
+    <img src="desk.gif" alt="A wireframe 3D surface plot rising from flat, its peak and trough orbiting as the view turns" width="520" height="264">
+    <figcaption><h2>Desk transceiver</h2><div class="anim">3D surface plot · 3.0 s</div>
+      <p>A wireframe mesh rises from flat over a dotted floor; a peak and a trough circle each other while the view slowly turns.</p></figcaption>
+  </figure>
+  <figure>
+    <img src="cockpit.gif" alt="A radar scope sweeping with blips, next to a self test list ending in READY" width="520" height="264">
+    <figcaption><h2>Cockpit</h2><div class="anim">Radar &amp; self test · 3.3 s</div>
+      <p>A radar sweep lights up echoes as it passes, while the built-in test reports each module OK, then READY.</p></figcaption>
+  </figure>
+  <figure>
+    <img src="player.gif" alt="A scrolling title over a dancing 16-band spectrum analyzer with falling peaks" width="520" height="264">
+    <figcaption><h2>Quansheng-amp</h2><div class="anim">Spectrum analyzer · 3.0 s</div>
+      <p>A scrolling marquee and play time over a segmented 16-band visualizer with slowly falling peaks.</p></figcaption>
+  </figure>
+  <figure>
+    <img src="pocket.gif" alt="QUANSHENG drops slowly from the top to the middle, sparkles, then UV-K5 appears" width="520" height="264">
+    <figcaption><h2>Quansheng Boy</h2><div class="anim">Logo drop · 3.2 s</div>
+      <p>The brand drops slowly into place on the dot-matrix screen, a small sparkle, then the model.</p></figcaption>
+  </figure>
+  <figure>
+    <img src="wrist.gif" alt="A green CRT warms up from a line, then a boot log types out ending with a READY prompt" width="520" height="264">
+    <figcaption><h2>Wrist terminal</h2><div class="anim">CRT boot log · 3.6 s</div>
+      <p>The CRT beam opens from a dot to a line, then the boot log types itself out to a blinking prompt.</p></figcaption>
+  </figure>
+  <figure>
+    <img src="contrast.gif" alt="UV-K5 in large letters above a progress bar filling up" width="520" height="264">
+    <figcaption><h2>High contrast</h2><div class="anim">Progress bar · 1.8 s</div>
+      <p>The model in large letters and a filling bar: no motion beyond the bar and no flashing.</p></figcaption>
+  </figure>
+</div>
+
+<footer>The animations are skipped when the system's animations are turned off.</footer>
+</body>
+</html>

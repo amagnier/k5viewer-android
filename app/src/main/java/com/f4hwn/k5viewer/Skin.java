@@ -139,6 +139,8 @@ final class Skin {
     boolean sideLamps;
     /** A thick rounded rubber surround with a rounded CRT glass inside. */
     boolean bezelCrt;
+    /** Start-up animation on the LCD ({@link BootAnimation}). */
+    int bootAnimation = BootAnimation.NONE;
 
     private Skin(String id, String title, int[] bodyGradient, int bodyStroke, float bodyRadiusDp,
                  int statusText, int icon,
@@ -197,6 +199,7 @@ final class Skin {
         UV_K1.screws = true;
         UV_K1.hexScrews = true;
         UV_K1.lcdTheme = 0; // white backlight
+        UV_K1.bootAnimation = BootAnimation.CAT;
         UV_K1.brandScrews = true;
         UV_K1.brandHiddenLandscape = true;
         UV_K1.topBanner = true;
@@ -212,6 +215,7 @@ final class Skin {
         DESK.caption = "TRANSCEIVER";
         DESK.modelHidden = true;
         DESK.lcdTheme = LcdView.THEME_AMBER;
+        DESK.bootAnimation = BootAnimation.SURFACE;
         DESK.grooves = true;
     }
 
@@ -242,6 +246,7 @@ final class Skin {
         COCKPIT.caption = "VHF/UHF COMM";
         COCKPIT.captionPlain = true;
         COCKPIT.lcdTheme = LcdView.THEME_DARK;
+        COCKPIT.bootAnimation = BootAnimation.RADAR;
         COCKPIT.screws = true;
         COCKPIT.bezelScrews = true;
         COCKPIT.bezelChrome = true;
@@ -274,6 +279,7 @@ final class Skin {
         PLAYER.model = "UV-K5";
         PLAYER.caption = "STEREO \u00B7 128 KBPS";
         PLAYER.lcdTheme = LcdView.THEME_PLAYER;
+        PLAYER.bootAnimation = BootAnimation.SPECTRUM;
         PLAYER.grooves = true;
         PLAYER.keyLandscapeWide = true;
     }
@@ -313,6 +319,7 @@ final class Skin {
         POCKET.caption = "SUPER K5";
         POCKET.captionText = 0xFFE4E4EA;
         POCKET.lcdTheme = LcdView.THEME_DMG;
+        POCKET.bootAnimation = BootAnimation.LOGO_DROP;
         POCKET.keyLandscapeWide = true;
     }
 
@@ -348,6 +355,7 @@ final class Skin {
         WRIST.caption = "MODEL K-5";
         WRIST.captionText = 0xFFE2DDC2;
         WRIST.lcdTheme = LcdView.THEME_TERMINAL;
+        WRIST.bootAnimation = BootAnimation.TERMINAL;
         WRIST.keyLandscapeWide = true;
     }
 
@@ -370,6 +378,7 @@ final class Skin {
         HIGH_CONTRAST.keyPrintScale = 0.95f;
         HIGH_CONTRAST.keyLandscapeWide = true;
         HIGH_CONTRAST.lcdTheme = LcdView.THEME_HIGH_CONTRAST;
+        HIGH_CONTRAST.bootAnimation = BootAnimation.PROGRESS;
     }
 
     static final Skin[] ALL = {UV_K1, DESK, COCKPIT, PLAYER, POCKET, WRIST, HIGH_CONTRAST};

@@ -176,6 +176,10 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         arrowsPref = prefs().getString(PREF_ARROWS, "auto");
         arrowsHorizontal = "k1".equals(arrowsPref);
         setContentView(buildUi());
+        // not again when the activity is recreated (rotation, dark mode, ...)
+        if (savedInstanceState == null && animationsEnabled()) {
+            lcd.playBoot(skin.bootAnimation, forModel("UV-K5"));
+        }
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(ACTION_USB_PERMISSION);
@@ -365,6 +369,12 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         else if (fromRadio != null) arrowsHorizontal = fromRadio;
         for (KeyButton k : keys) k.setHorizontal(arrowsHorizontal);
         updateModelLabels();
+    }
+
+    /** False when the user turned animations off (developer options / accessibility). */
+    private boolean animationsEnabled() {
+        return android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
     }
 
     /** Skin text naming the radio, with the model the arrows are printed for. */

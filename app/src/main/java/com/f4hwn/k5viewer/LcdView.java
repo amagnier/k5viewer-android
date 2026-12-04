@@ -44,6 +44,10 @@ final class LcdView extends View {
     private final int[] colEdge = new int[W + 1];
     private final int[] rowEdge = new int[H + 1];
     private final Paint pixelPaint = new Paint(); // no anti-aliasing: hard edges
+    private final Raster raster = new Raster(snapshot);
+    private int bootStyle = BootAnimation.NONE;
+    private long bootStart;
+    private String bootModel;
 
     private int theme;
     private boolean hasFrame;
@@ -56,6 +60,17 @@ final class LcdView extends View {
             theme = (theme + 1) % THEMES.length;
             invalidate();
         });
+    }
+
+    /**
+     * Plays a start-up animation ({@link BootAnimation}); radio frames arriving meanwhile
+     * show once it is over.
+     */
+    void playBoot(int style, String model) {
+        bootStyle = style;
+        bootModel = model;
+        bootStart = android.os.SystemClock.uptimeMillis();
+        invalidate();
     }
 
     void setTheme(int theme) {
@@ -113,14 +128,21 @@ final class LcdView extends View {
         int fg = THEMES[theme][1];
         canvas.drawColor(bg);
 
-        boolean show;
-        synchronized (frame) {
-            show = hasFrame;
-            if (show) System.arraycopy(frame, 0, snapshot, 0, snapshot.length);
+        boolean booting = bootStyle != BootAnimation.NONE
+                && BootAnimation.render(bootStyle, raster, android.os.SystemClock.uptimeMillis() - bootStart, bootModel);
+        if (booting) {
+            postInvalidateOnAnimation();
+        } else {
+            bootStyle = BootAnimation.NONE;
+            boolean show;
+            synchronized (frame) {
+                show = hasFrame;
+                if (show) System.arraycopy(frame, 0, snapshot, 0, snapshot.length);
+            }
+            // No radio frame: draw the message (and the USB symbol) into the same
+            // 128x64 grid, so it looks like the radio's own LCD
+            if (!show) renderPlaceholder();
         }
-        // No radio frame: draw the message (and the USB symbol) into the same
-        // 128x64 grid, so it looks like the radio's own LCD
-        if (!show) renderPlaceholder();
 
         pixelPaint.setColor(fg);
         for (int y = 0; y < H; y++) {
@@ -178,33 +200,6 @@ final class LcdView extends View {
 
     // ---- Placeholder, drawn in LCD pixels ----
 
-    // 5x7 font, one string per row ('#' = pixel on). Lowercase adds an 8th row for
-    // descenders. Only the letters the app shows.
-    private static final String[][] FONT = {
-            {"B", "####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."},
-            {"P", "####.", "#...#", "#...#", "####.", "#....", "#....", "#...."},
-            {"S", ".####", "#....", "#....", ".###.", "....#", "....#", "####."},
-            {"U", "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."},
-            {"A", ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"},
-            {"D", "####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."},
-            {"G", ".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".###."},
-            {"I", ".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."},
-            {"N", "#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"},
-            {"O", ".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."},
-            {"R", "####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"},
-            {"T", "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."},
-            {"W", "#...#", "#...#", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."},
-            {"\u2026", ".....", ".....", ".....", ".....", ".....", ".....", "#.#.#"},
-            {"a", ".....", ".....", ".###.", "....#", ".####", "#...#", ".####", "....."},
-            {"c", ".....", ".....", ".###.", "#...#", "#....", "#...#", ".###.", "....."},
-            {"e", ".....", ".....", ".###.", "#...#", "#####", "#....", ".###.", "....."},
-            {"l", ".##..", "..#..", "..#..", "..#..", "..#..", "..#..", ".###.", "....."},
-            {"n", ".....", ".....", "#.##.", "##..#", "#...#", "#...#", "#...#", "....."},
-            {"o", ".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###.", "....."},
-            {"p", ".....", ".....", "####.", "#...#", "#...#", "####.", "#....", "#...."},
-            {"s", ".....", ".....", ".####", "#....", ".###.", "....#", "####.", "....."},
-            {"t", "..#..", "..#..", "#####", "..#..", "..#..", "..#..", "...##", "....."},
-    };
     private static final int TEXT_SCALE = 2;
     private static final String USB_PROMPT = "Please connect USB";
 
@@ -226,52 +221,14 @@ final class LcdView extends View {
     };
 
     private void renderPlaceholder() {
-        java.util.Arrays.fill(snapshot, (byte) 0);
+        raster.clear();
         int textH = 7 * TEXT_SCALE;
         int textY = usbHint ? 13 : (H - textH) / 2;
-        drawText(placeholder, textY, TEXT_SCALE);
+        raster.textCentered(placeholder, textY, TEXT_SCALE);
         if (usbHint) {
-            blit(USB, (W - USB[0].length()) / 2, 33);
-            drawText(USB_PROMPT, 53, 1);
+            raster.blit(USB, (W - USB[0].length()) / 2, 33);
+            raster.textCentered(USB_PROMPT, 53, 1);
         }
-    }
-
-    private void drawText(String text, int top, int scale) {
-        int advance = 6 * scale;
-        int x = (W - (text.length() * advance - scale)) / 2;
-        for (int i = 0; i < text.length(); i++, x += advance) {
-            String[] glyph = glyph(text.charAt(i));
-            if (glyph == null) continue;
-            for (int r = 0; r < glyph.length - 1; r++) {
-                for (int c = 0; c < 5; c++) {
-                    if (glyph[r + 1].charAt(c) != '#') continue;
-                    for (int dy = 0; dy < scale; dy++)
-                        for (int dx = 0; dx < scale; dx++)
-                            setPx(x + c * scale + dx, top + r * scale + dy, true);
-                }
-            }
-        }
-    }
-
-    private static String[] glyph(char ch) {
-        for (String[] g : FONT) if (g[0].charAt(0) == ch) return g;
-        return null;
-    }
-
-    private void blit(String[] sprite, int x0, int y0) {
-        for (int r = 0; r < sprite.length; r++) {
-            String row = sprite[r];
-            for (int c = 0; c < row.length(); c++) {
-                if (row.charAt(c) == '#') setPx(x0 + c, y0 + r, true);
-            }
-        }
-    }
-
-    private void setPx(int x, int y, boolean on) {
-        if (x < 0 || x >= W || y < 0 || y >= H) return;
-        int i = y * W + x;
-        if (on) snapshot[i >> 3] |= (byte) (1 << (i & 7));
-        else snapshot[i >> 3] &= (byte) ~(1 << (i & 7));
     }
 
     private boolean isOn(int y, int x) {
