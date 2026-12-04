@@ -123,6 +123,22 @@ final class Skin {
     boolean lcdCaptionBand;
     /** Background of the black boxes the side keys and the keypad sit in (0 = none). */
     int moduleBg;
+    /** Outline of the key module boxes (0 = the bezel stroke). */
+    int moduleStroke;
+    /** Chipped paint, scratches and grime on the panel and the key frames ({@link Weathering}). */
+    boolean weathered;
+    /** A chrome ring around the LCD glass, on a plate of the panel color. */
+    boolean bezelChrome;
+    /** Caption and firmware version printed straight on the panel instead of on small plates. */
+    boolean captionPlain;
+    /** Side key annunciators behind colored glass: {glass top, glass bottom, lit glass, print} (null = like the keypad). */
+    int[] sideGlass;
+    /** Key print glows like the screen. */
+    boolean keyGlow;
+    /** Side keys as round orange lamps in chrome rings, their name printed on the body beside them. */
+    boolean sideLamps;
+    /** A thick rounded rubber surround with a rounded CRT glass inside. */
+    boolean bezelCrt;
 
     private Skin(String id, String title, int[] bodyGradient, int bodyStroke, float bodyRadiusDp,
                  int statusText, int icon,
@@ -199,32 +215,40 @@ final class Skin {
         DESK.grooves = true;
     }
 
-    /** An aircraft instrument panel: cockpit green, black avionics boxes, amber annunciator keys. */
+    /**
+     * A weathered military field set: chipped teal paint, cream stencil lettering, a chrome
+     * LCD bezel, worn black keys with amber print and copper glass side keys.
+     */
     static final Skin COCKPIT = new Skin("cockpit", "Cockpit",
-            new int[]{0xFF2C333B, 0xFF1C2127, 0xFF14171B}, 0xFF07080A, 22,
-            0xFF16201B, 0xFF16201B,
-            0xFFF2F2F0, 0xFF0D0E0F, 0xFF3A3D40, false,
-            0xFF0B0C0D, 0xFF2E3135,
-            0xFF1A1816, 0xFF221F1C, 0xFF2A1A0A, 0xFF050505, 0xFF3A3C3F,
-            0xFFFFA43A, 0xFFE8892A, 0.06f, false, true);
+            new int[]{0xFF2F625B, 0xFF26524C, 0xFF1D413C}, 0xFF0B1513, 22,
+            0xFFE0D4AE, 0xFFE0D4AE,
+            0xFFE6DAB4, 0, 0, false,
+            0x24000000, 0xFF14201E,
+            0xFF121212, 0xFF262625, 0xFF2A1A0A, 0xFF070707, 0xFF55585A,
+            0xFFF4A65A, 0xFFF0A055, 0.10f, false, true);
 
     static {
         COCKPIT.keyFlat = true;
         COCKPIT.keyAnnunciator = true;
         COCKPIT.keyLit = 0xFFB8641A;
-        COCKPIT.keyHighlight = 0x1CFFFFFF;
+        COCKPIT.keyHighlight = 0x14FFFFFF;
         COCKPIT.keyPrintScale = 1.0f;
         COCKPIT.mergedRowLandscape = true;
         COCKPIT.lcdPlacard = "COM \u00B7 UV-K5";
         COCKPIT.keypadPlacard = "KEYPAD";
         COCKPIT.ledRings = true;
-        COCKPIT.panelGradient = new int[]{0xFF7AA28E, 0xFF678F7B, 0xFF587E6B};
+        COCKPIT.panelGradient = new int[]{0xFF4A958B, 0xFF3F877D, 0xFF34756C};
         COCKPIT.model = "UV-K5";
         COCKPIT.caption = "VHF/UHF COMM";
+        COCKPIT.captionPlain = true;
         COCKPIT.lcdTheme = LcdView.THEME_DARK;
         COCKPIT.screws = true;
         COCKPIT.bezelScrews = true;
-        COCKPIT.moduleBg = 0xFF0F1011;
+        COCKPIT.bezelChrome = true;
+        COCKPIT.moduleBg = 0x1E000000;
+        COCKPIT.moduleStroke = 0x40000000;
+        COCKPIT.weathered = true;
+        COCKPIT.sideGlass = new int[]{0xFFC98A58, 0xFF9A5A32, 0xFFE8A060, 0xFFF6E2C4};
     }
 
     /**
@@ -293,6 +317,41 @@ final class Skin {
     }
 
     /**
+     * A rugged wrist-worn field computer: olive-drab shell, a green phosphor CRT in a thick
+     * rubber surround, rubber keys with glowing green print and round orange lamp side keys.
+     */
+    static final Skin WRIST = new Skin("wrist", "Wrist terminal",
+            new int[]{0xFF5C6040, 0xFF4B4F33, 0xFF3B3E27}, 0xFF16170D, 26,
+            0xFFE2DDC2, 0xFFE2DDC2,
+            0xFFE8E2C6, 0, 0, true,
+            0xFF2C2E20, 0xFF121309,
+            0xFF2B2D22, 0xFF45483A, 0xFF1C1D15, 0xFF0E0F09, 0xFF5A5D47,
+            0xFF4CFF84, 0xFF4CFF84, 0.22f, false, true);
+
+    static {
+        WRIST.keyHighlight = 0x22FFFFFF;
+        WRIST.keyPrintScale = 0.86f;
+        WRIST.keyBoldPrint = true;
+        WRIST.keySubCaps = true;
+        WRIST.keyGlow = true;
+        WRIST.sideLamps = true;
+        WRIST.bezelCrt = true;
+        WRIST.panelGradient = new int[]{0xFF52563A, 0xFF474B31, 0xFF3D4029};
+        WRIST.panelInsetX = 8;
+        WRIST.panelInsetY = 8;
+        WRIST.screws = true;
+        WRIST.hexScrews = false;
+        WRIST.grooves = true;
+        WRIST.ledRings = true;
+        WRIST.model = "UV-K5";
+        WRIST.modelHidden = true;
+        WRIST.caption = "MODEL K-5";
+        WRIST.captionText = 0xFFE2DDC2;
+        WRIST.lcdTheme = LcdView.THEME_TERMINAL;
+        WRIST.keyLandscapeWide = true;
+    }
+
+    /**
      * Maximum legibility: pure black faceplate, pure white flat keys with bold black print
      * (21:1), a bright yellow pressed state, white outlines and a black-on-white LCD.
      */
@@ -313,7 +372,7 @@ final class Skin {
         HIGH_CONTRAST.lcdTheme = LcdView.THEME_HIGH_CONTRAST;
     }
 
-    static final Skin[] ALL = {UV_K1, DESK, COCKPIT, PLAYER, POCKET, HIGH_CONTRAST};
+    static final Skin[] ALL = {UV_K1, DESK, COCKPIT, PLAYER, POCKET, WRIST, HIGH_CONTRAST};
 
     static Skin byId(String id) {
         for (Skin s : ALL) if (s.id.equals(id)) return s;

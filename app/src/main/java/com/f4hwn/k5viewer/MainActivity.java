@@ -1025,13 +1025,15 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.panelGradient);
             panel.setCornerRadius(dp(skin.bodyRadiusDp - 4));
             panel.setStroke(dp(1), 0xFF0E0F10);
-            LayerDrawable face = skin.screws
-                    ? new LayerDrawable(new Drawable[]{bodyBg, panel,
-                            skin.hexScrews
-                                    // UV-K1: just the two at the bottom; the brand plate has its own
-                                    ? new Screws(0, dp(5.5f), true).bottomOnly(dp(26), dp(15))
-                                    : new Screws(dp(7), dp(3))})
-                    : new LayerDrawable(new Drawable[]{bodyBg, panel});
+            java.util.List<Drawable> layers = new java.util.ArrayList<>();
+            layers.add(bodyBg);
+            layers.add(panel);
+            if (skin.weathered) layers.add(new Weathering(getResources().getDisplayMetrics().density));
+            if (skin.screws) layers.add(skin.hexScrews
+                    // UV-K1: just the two at the bottom; the brand plate has its own
+                    ? new Screws(0, dp(5.5f), true).bottomOnly(dp(26), dp(15))
+                    : new Screws(dp(7), dp(3)));
+            LayerDrawable face = new LayerDrawable(layers.toArray(new Drawable[0]));
             int ix = dp(skin.panelInsetX), iy = dp(skin.panelInsetY);
             for (int i = 1; i < face.getNumberOfLayers(); i++) face.setLayerInset(i, ix, iy, ix, iy);
             body.setBackground(face);
@@ -1083,10 +1085,10 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         plate.setStroke(dp(1), skin.brandStroke != 0 ? skin.brandStroke : 0xFF0E0F10);
         if (skin.brandBg != 0) caption.setTextColor(skin.brandText);
         if (skin.captionText != 0) caption.setTextColor(skin.captionText);
-        caption.setBackground(plate);
+        caption.setBackground(skin.captionPlain ? null : plate);
         firmware.setTypeface(caption.getTypeface());
         firmware.setTextColor(caption.getCurrentTextColor());
-        firmware.setBackground(plate.getConstantState().newDrawable().mutate());
+        firmware.setBackground(skin.captionPlain ? null : plate.getConstantState().newDrawable().mutate());
 
         GradientDrawable bezelBg = new GradientDrawable();
         bezelBg.setColor(skin.bezelBg);
@@ -1099,6 +1101,39 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             if (skin.bezelStroke != 0) bezelBg.setStroke(dp(2), skin.bezelStroke);
             bezel.setBackground(bezelBg);
             bezel.setPadding(dp(10), dp(10), dp(10), dp(10));
+        } else if (skin.bezelCrt) {
+            // Thick rounded rubber surround, a dark gasket, and the CRT glass rounded inside it
+            int pad = dp(20);
+            GradientDrawable rubber = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xFF3A3D2A, skin.bezelBg, 0xFF1C1E14});
+            rubber.setCornerRadius(dp(28));
+            rubber.setStroke(dp(1), skin.bezelStroke);
+            GradientDrawable gasket = new GradientDrawable();
+            gasket.setCornerRadius(dp(18));
+            gasket.setColor(0xFF0A0B06);
+            gasket.setStroke(dp(1), 0xFF4A4D3A);
+            LayerDrawable frame = new LayerDrawable(new Drawable[]{rubber, gasket, new Screws(dp(10), dp(3))});
+            frame.setLayerInset(1, pad - dp(6), pad - dp(6), pad - dp(6), pad - dp(6));
+            bezel.setBackground(frame);
+            bezel.setPadding(pad, pad, pad, pad);
+        } else if (skin.bezelChrome) {
+            // A plate of the panel color with screws, a worn chrome ring, a dark lip at the glass
+            int pad = dp(18);
+            bezelBg.setCornerRadius(dp(6));
+            bezelBg.setStroke(dp(1), skin.bezelStroke);
+            GradientDrawable chrome = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{0xFFD9DEDE, 0xFF8E9696, 0xFFB8BFBF, 0xFF6C7474});
+            chrome.setCornerRadius(dp(12));
+            chrome.setStroke(dp(1), 0xFF1A1E1E);
+            GradientDrawable lip = new GradientDrawable();
+            lip.setCornerRadius(dp(8));
+            lip.setColor(0xFF050607);
+            lip.setStroke(dp(1), 0xFF3C4242);
+            LayerDrawable frame = new LayerDrawable(new Drawable[]{bezelBg, chrome, lip, new Screws(dp(7), dp(3))});
+            frame.setLayerInset(1, dp(10), dp(10), dp(10), dp(10));
+            frame.setLayerInset(2, pad - dp(2), pad - dp(2), pad - dp(2), pad - dp(2));
+            bezel.setBackground(frame);
+            bezel.setPadding(pad, pad, pad, pad);
         } else {
             // Thick black bezel with a grey rim, and a dark ring around the glass
             int pad = skin.bezelScrews ? dp(16) : dp(12);
@@ -1116,6 +1151,20 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             bezel.setPadding(pad, pad, pad, pad);
         }
         if (skin.lcdTheme >= 0) lcd.setTheme(skin.lcdTheme);
+        // a CRT's glass has rounded corners
+        if (skin.bezelCrt) {
+            int r = dp(14);
+            lcd.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override
+                public void getOutline(View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r);
+                }
+            });
+            lcd.setClipToOutline(true);
+        } else {
+            lcd.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            lcd.setClipToOutline(false);
+        }
         lcdCaption.setVisibility(skin.lcdCaption != null ? View.VISIBLE : View.GONE);
         lcdCaption.setText(skin.lcdCaption);
         lcdCaption.setTextColor(skin.statusText);
@@ -1137,7 +1186,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             GradientDrawable box = new GradientDrawable();
             box.setColor(skin.moduleBg);
             box.setCornerRadius(dp(5));
-            box.setStroke(dp(1), skin.bezelStroke);
+            box.setStroke(dp(1), skin.moduleStroke != 0 ? skin.moduleStroke : skin.bezelStroke);
             int pad = m == keypad ? dp(14) : dp(5);
             m.setBackground(m == keypad
                     ? new LayerDrawable(new Drawable[]{box, new Screws(dp(7), dp(2.5f))}) : box);

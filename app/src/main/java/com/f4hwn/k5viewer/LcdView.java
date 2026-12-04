@@ -24,6 +24,7 @@ final class LcdView extends View {
     static final int THEME_PLAYER = 5;
     static final int THEME_DMG = 6;
     static final int THEME_HIGH_CONTRAST = 7;
+    static final int THEME_TERMINAL = 8;
 
     // {background, pixel} pairs; a pixel color with alpha lets the backlight show through
     private static final int[][] THEMES = {
@@ -35,6 +36,7 @@ final class LcdView extends View {
             {0xFF000000, 0xFF00E81A}, // media player: phosphor green on black
             {0xFFA3AA68, 0xFF2C3320}, // handheld game console: dark olive on grey-green, dot matrix
             {0xFFFFFFFF, 0xFF000000}, // high contrast: pure black on pure white (21:1)
+            {0xFF07150A, 0xFF46FF7E}, // field terminal: phosphor green CRT, with scanlines
     };
 
     private final byte[] frame = new byte[K5ViewerProtocol.FRAME_SIZE];
@@ -99,6 +101,7 @@ final class LcdView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        crtShade = null;
         // Integer pixel boundaries: every LCD pixel covers whole device pixels
         for (int i = 0; i <= W; i++) colEdge[i] = Math.round((float) (i + MARGIN) * w / CELLS_W);
         for (int i = 0; i <= H; i++) rowEdge[i] = Math.round((float) (i + MARGIN) * h / CELLS_H);
@@ -136,6 +139,31 @@ final class LcdView extends View {
             }
         }
         if (theme == THEME_DMG) drawDotGaps(canvas, bg);
+        if (theme == THEME_TERMINAL) drawCrt(canvas);
+    }
+
+    private android.graphics.RadialGradient crtShade;
+    private final Paint crtPaint = new Paint();
+
+    /** CRT look: a dark scanline under each pixel row, a faint glow in the middle, darker corners. */
+    private void drawCrt(Canvas canvas) {
+        float cell = (float) (rowEdge[H] - rowEdge[0]) / H;
+        if (cell >= 3) {
+            crtPaint.setShader(null);
+            crtPaint.setColor(0x55000000);
+            float line = Math.max(1, Math.round(cell * 0.28f));
+            for (int y = 0; y < H; y++) {
+                canvas.drawRect(0, rowEdge[y + 1] - line, getWidth(), rowEdge[y + 1], crtPaint);
+            }
+        }
+        if (crtShade == null) {
+            crtShade = new android.graphics.RadialGradient(getWidth() / 2f, getHeight() / 2f,
+                    Math.max(getWidth(), getHeight()) * 0.62f,
+                    new int[]{0x1E46FF7E, 0x00000000, 0x99000000}, new float[]{0f, 0.55f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP);
+        }
+        crtPaint.setShader(crtShade);
+        canvas.drawRect(0, 0, getWidth(), getHeight(), crtPaint);
     }
 
     /** Thin backlight-colored lines between the pixels, so they read as separate dots. */
