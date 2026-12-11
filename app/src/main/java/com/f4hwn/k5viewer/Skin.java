@@ -327,7 +327,7 @@ final class Skin {
      * A rugged wrist-worn field computer: olive-drab shell, a green phosphor CRT in a thick
      * rubber surround, rubber keys with glowing green print and round orange lamp side keys.
      */
-    static final Skin WRIST = new Skin("wrist", "Wrist terminal",
+    static final Skin WRIST = new Skin("wrist", "Quansheng-PIP",
             new int[]{0xFF5C6040, 0xFF4B4F33, 0xFF3B3E27}, 0xFF16170D, 26,
             0xFFE2DDC2, 0xFFE2DDC2,
             0xFFE8E2C6, 0, 0, true,
@@ -381,7 +381,7 @@ final class Skin {
         HIGH_CONTRAST.bootAnimation = BootAnimation.PROGRESS;
     }
 
-    static final Skin[] ALL = {UV_K1, DESK, COCKPIT, PLAYER, POCKET, WRIST, HIGH_CONTRAST};
+    static final Skin[] ALL = {UV_K1, HIGH_CONTRAST, COCKPIT, PLAYER, POCKET, WRIST, DESK};
 
     static Skin byId(String id) {
         for (Skin s : ALL) if (s.id.equals(id)) return s;
