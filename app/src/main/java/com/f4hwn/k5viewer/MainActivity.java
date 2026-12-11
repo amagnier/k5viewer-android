@@ -1,6 +1,7 @@
 package com.f4hwn.k5viewer;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -34,7 +35,9 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.IOException;
@@ -122,6 +125,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private View sideKeys;
     private View keypad;
     private ImageView gear;
+    private ImageView help;
     private final List<KeyButton> keys = new ArrayList<>();
     private Skin skin;
 
@@ -168,10 +172,14 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         started = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         usbManager = (UsbManager) getSystemService(USB_SERVICE);
-        skin = Skin.byId(prefs().getString(PREF_SKIN, Skin.HANDHELD.id));
+        skin = Skin.byId(prefs().getString(PREF_SKIN, Skin.UV_K1.id));
         arrowsPref = prefs().getString(PREF_ARROWS, "auto");
         arrowsHorizontal = "k1".equals(arrowsPref);
         setContentView(buildUi());
+        // not again when the activity is recreated (rotation, dark mode, ...)
+        if (savedInstanceState == null && animationsEnabled()) {
+            lcd.playBoot(skin.bootAnimation, forModel("UV-K5"));
+        }
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(ACTION_USB_PERMISSION);
@@ -363,6 +371,12 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         updateModelLabels();
     }
 
+    /** False when the user turned animations off (developer options / accessibility). */
+    private boolean animationsEnabled() {
+        return android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
+    }
+
     /** Skin text naming the radio, with the model the arrows are printed for. */
     private String forModel(String text) {
         return text == null || !arrowsHorizontal ? text : text.replace("UV-K5", "UV-K1");
@@ -537,11 +551,18 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         gear.setImageResource(R.drawable.ic_gear);
         gear.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         gear.setPadding(dp(6), dp(6), dp(6), dp(6));
-        gear.setContentDescription("Theme");
+        gear.setContentDescription("Settings");
         TypedValue ripple = new TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true);
         gear.setBackgroundResource(ripple.resourceId);
-        gear.setOnClickListener(this::showSkinMenu);
+        gear.setOnClickListener(this::showSettings);
+        help = new ImageView(this);
+        help.setImageResource(R.drawable.ic_info);
+        help.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        help.setPadding(dp(6), dp(6), dp(6), dp(6));
+        help.setContentDescription("Help");
+        help.setBackgroundResource(ripple.resourceId);
+        help.setOnClickListener(v -> showHelp());
         header = headerRow;
 
         speakerPanel = new LinearLayout(this);
@@ -668,7 +689,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private void arrange(Mode newMode) {
         if (newMode == mode) return;
         mode = newMode;
-        for (View v : new View[]{header, brand, bezel, lcdCaption, sideKeys, groove, keypad, speakerPanel, statusGroup, gear, lcdPlacard, keypadPlacard}) {
+        for (View v : new View[]{header, brand, bezel, lcdCaption, sideKeys, groove, keypad, speakerPanel, statusGroup, help, gear, lcdPlacard, keypadPlacard}) {
             if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         }
         body.removeAllViews();
@@ -711,10 +732,14 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
         // Desk landscape: the brand row spans the LCD and the keypad, with the gear at its end
         if (speaker || merged) {
+            brand.addView(help, new LinearLayout.LayoutParams(dp(32), dp(32)));
+            ((LinearLayout.LayoutParams) help.getLayoutParams()).setMargins(dp(10), 0, 0, 0);
             brand.addView(gear, new LinearLayout.LayoutParams(dp(32), dp(32)));
-            ((LinearLayout.LayoutParams) gear.getLayoutParams()).setMargins(dp(10), 0, 0, 0);
+            ((LinearLayout.LayoutParams) gear.getLayoutParams()).setMargins(dp(4), 0, 0, 0);
         } else {
+            header.addView(help, new LinearLayout.LayoutParams(dp(32), dp(32)));
             header.addView(gear, new LinearLayout.LayoutParams(dp(32), dp(32)));
+            ((LinearLayout.LayoutParams) gear.getLayoutParams()).setMargins(dp(4), 0, 0, 0);
         }
         brandSpacer.setVisibility(skin.model != null && !merged ? View.VISIBLE : View.GONE);
         updateFirmware();
@@ -859,10 +884,6 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         return getSharedPreferences("k5viewer", MODE_PRIVATE);
     }
 
-    private static final int GROUP_ARROWS_MENU = 1;
-    private static final int GROUP_ARROWS = 2;
-    private static final int ID_ARROWS = 100;
-
     private void setArrowsPref(String choice) {
         arrowsPref = choice;
         prefs().edit().putString(PREF_ARROWS, choice).apply();
@@ -874,32 +895,121 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
     }
 
-    private void showSkinMenu(View anchor) {
-        PopupMenu menu = new PopupMenu(this, anchor, Gravity.END);
+    /** The settings dialog: theme and arrow keys, applied as soon as they change. */
+    private void showSettings(View anchor) {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(24), dp(8), dp(24), dp(8));
+
+        content.addView(settingsHeader("Theme"));
+        RadioGroup themes = new RadioGroup(this);
         for (int i = 0; i < Skin.ALL.length; i++) {
-            menu.getMenu().add(Menu.NONE, i, i, Skin.ALL[i].title).setChecked(Skin.ALL[i] == skin);
+            themes.addView(settingsRadio(i, Skin.ALL[i].title, Skin.ALL[i] == skin));
         }
-        menu.getMenu().setGroupCheckable(Menu.NONE, true, true);
-        // Arrow keys: auto (from the radio) or forced to one model
-        android.view.SubMenu arrows = menu.getMenu().addSubMenu(GROUP_ARROWS_MENU, Menu.NONE, Skin.ALL.length, "Arrow keys");
+        themes.setOnCheckedChangeListener((g, id) -> setSkin(Skin.ALL[id]));
+        content.addView(themes);
+
+        content.addView(settingsHeader("Arrow keys"));
+        RadioGroup arrows = new RadioGroup(this);
         for (int i = 0; i < ARROW_CHOICES.length; i++) {
-            arrows.add(GROUP_ARROWS, ID_ARROWS + i, i, ARROW_TITLES[i]).setChecked(ARROW_CHOICES[i].equals(arrowsPref));
+            arrows.addView(settingsRadio(i, ARROW_TITLES[i], ARROW_CHOICES[i].equals(arrowsPref)));
         }
-        arrows.setGroupCheckable(GROUP_ARROWS, true, true);
-        menu.setOnMenuItemClickListener(item -> {
-            if (item.hasSubMenu()) return false;
-            if (item.getGroupId() == GROUP_ARROWS) {
-                setArrowsPref(ARROW_CHOICES[item.getItemId() - ID_ARROWS]);
-                return true;
-            }
-            skin = Skin.ALL[item.getItemId()];
-            prefs().edit().putString(PREF_SKIN, skin.id).apply();
-            applySkin();
-            mode = null; // the brand row and grooves depend on the skin
-            arrange(currentMode());
-            return true;
-        });
-        menu.show();
+        arrows.setOnCheckedChangeListener((g, id) -> setArrowsPref(ARROW_CHOICES[id]));
+        content.addView(arrows);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        new AlertDialog.Builder(this)
+                .setTitle("Settings")
+                .setView(scroll)
+                .setPositiveButton("Done", null)
+                .show();
+    }
+
+    private static final String FIRMWARE_URL = "https://github.com/armel/uv-k1-k5v3-firmware-custom";
+
+    /** How to use the app, and the custom firmware it needs. */
+    private void showHelp() {
+        String html = "<p>K5 Viewer mirrors the screen of a Quansheng UV-K1 / UV-K5 V3 over USB "
+                + "and drives the radio from the virtual keypad.</p>"
+                + "<h5>Requirements</h5>"
+                + "<p>The radio must run the <b>F4HWN custom firmware by Armel</b>, built with "
+                + "K5Viewer and USB support (every preset except Custom):<br>"
+                + "<a href=\"" + FIRMWARE_URL + "\">" + FIRMWARE_URL + "</a></p>"
+                + "<p>Connect it with a <b>USB-C to USB-A OTG adapter</b> and a USB-A to USB-C data cable. "
+                + "A direct USB-C to USB-C cable does not work.</p>"
+                + "<h5>Getting started</h5>"
+                + "<p>1. Turn the radio on and plug it into the phone.<br>"
+                + "2. Allow K5 Viewer to open the device (tick \u201Calways\u201D).<br>"
+                + "3. The radio's screen appears within a second. The two dots at the top mirror its red and green LEDs.</p>"
+                + "<h5>Using the keypad</h5>"
+                + "<p>\u2022 Tap a key: short press<br>"
+                + "\u2022 Hold a key 0.5 s: long press (hold F to lock)<br>"
+                + "\u2022 Hold an arrow key: repeated presses<br>"
+                + "\u2022 Tap the screen: change the backlight color</p>"
+                + "<h5>Layouts</h5>"
+                + "<p>\u2022 Rotate left: screen and keypad side by side<br>"
+                + "\u2022 Rotate right: screen only, fullscreen<br>"
+                + "Turn the phone's auto-rotate on to switch layouts.</p>"
+                + "<p>Themes and arrow keys are in Settings (gear icon). "
+                + "PTT is not available: the firmware refuses it over USB for safety.</p>";
+        TextView text = new TextView(this);
+        text.setText(android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT));
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        text.setLineSpacing(0, 1.15f);
+        text.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        text.setPadding(dp(24), dp(8), dp(24), dp(8));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(text);
+        String version = "";
+        try {
+            version = " " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+            // our own package: always there
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("K5 Viewer" + version)
+                .setView(scroll)
+                .setNeutralButton("Firmware page", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(FIRMWARE_URL)));
+                    } catch (android.content.ActivityNotFoundException ignored) {
+                        // no browser
+                    }
+                })
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private TextView settingsHeader(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setAllCaps(true);
+        t.setTextColor(0xFF80CBC4);
+        t.setPadding(0, dp(16), 0, dp(4));
+        if (Build.VERSION.SDK_INT >= 28) t.setAccessibilityHeading(true);
+        return t;
+    }
+
+    private RadioButton settingsRadio(int id, String text, boolean checked) {
+        RadioButton r = new RadioButton(this);
+        r.setId(id);
+        r.setText(text);
+        r.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        r.setMinHeight(dp(48));
+        r.setChecked(checked);
+        return r;
+    }
+
+    private void setSkin(Skin s) {
+        if (s == skin) return;
+        skin = s;
+        prefs().edit().putString(PREF_SKIN, skin.id).apply();
+        applySkin();
+        mode = null; // the brand row and grooves depend on the skin
+        arrange(currentMode());
     }
 
     private void applySkin() {
@@ -925,13 +1035,15 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.panelGradient);
             panel.setCornerRadius(dp(skin.bodyRadiusDp - 4));
             panel.setStroke(dp(1), 0xFF0E0F10);
-            LayerDrawable face = skin.screws
-                    ? new LayerDrawable(new Drawable[]{bodyBg, panel,
-                            skin.hexScrews
-                                    // handheld: just the two at the bottom; the brand plate has its own
-                                    ? new Screws(0, dp(5.5f), true).bottomOnly(dp(26), dp(15))
-                                    : new Screws(dp(7), dp(3))})
-                    : new LayerDrawable(new Drawable[]{bodyBg, panel});
+            java.util.List<Drawable> layers = new java.util.ArrayList<>();
+            layers.add(bodyBg);
+            layers.add(panel);
+            if (skin.weathered) layers.add(new Weathering(getResources().getDisplayMetrics().density));
+            if (skin.screws) layers.add(skin.hexScrews
+                    // UV-K1: just the two at the bottom; the brand plate has its own
+                    ? new Screws(0, dp(5.5f), true).bottomOnly(dp(26), dp(15))
+                    : new Screws(dp(7), dp(3)));
+            LayerDrawable face = new LayerDrawable(layers.toArray(new Drawable[0]));
             int ix = dp(skin.panelInsetX), iy = dp(skin.panelInsetY);
             for (int i = 1; i < face.getNumberOfLayers(); i++) face.setLayerInset(i, ix, iy, ix, iy);
             body.setBackground(face);
@@ -953,6 +1065,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
         grille.setPrintColor(skin.statusText);
         gear.setImageTintList(ColorStateList.valueOf(skin.icon));
+        help.setImageTintList(ColorStateList.valueOf(skin.icon));
 
         brandName.setTextColor(skin.brandText);
         brandName.setTypeface(Typeface.create(Typeface.SANS_SERIF, skin.brandItalic ? Typeface.BOLD_ITALIC : Typeface.BOLD));
@@ -982,10 +1095,10 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         plate.setStroke(dp(1), skin.brandStroke != 0 ? skin.brandStroke : 0xFF0E0F10);
         if (skin.brandBg != 0) caption.setTextColor(skin.brandText);
         if (skin.captionText != 0) caption.setTextColor(skin.captionText);
-        caption.setBackground(plate);
+        caption.setBackground(skin.captionPlain ? null : plate);
         firmware.setTypeface(caption.getTypeface());
         firmware.setTextColor(caption.getCurrentTextColor());
-        firmware.setBackground(plate.getConstantState().newDrawable().mutate());
+        firmware.setBackground(skin.captionPlain ? null : plate.getConstantState().newDrawable().mutate());
 
         GradientDrawable bezelBg = new GradientDrawable();
         bezelBg.setColor(skin.bezelBg);
@@ -998,6 +1111,39 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             if (skin.bezelStroke != 0) bezelBg.setStroke(dp(2), skin.bezelStroke);
             bezel.setBackground(bezelBg);
             bezel.setPadding(dp(10), dp(10), dp(10), dp(10));
+        } else if (skin.bezelCrt) {
+            // Thick rounded rubber surround, a dark gasket, and the CRT glass rounded inside it
+            int pad = dp(20);
+            GradientDrawable rubber = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xFF3A3D2A, skin.bezelBg, 0xFF1C1E14});
+            rubber.setCornerRadius(dp(28));
+            rubber.setStroke(dp(1), skin.bezelStroke);
+            GradientDrawable gasket = new GradientDrawable();
+            gasket.setCornerRadius(dp(18));
+            gasket.setColor(0xFF0A0B06);
+            gasket.setStroke(dp(1), 0xFF4A4D3A);
+            LayerDrawable frame = new LayerDrawable(new Drawable[]{rubber, gasket, new Screws(dp(10), dp(3))});
+            frame.setLayerInset(1, pad - dp(6), pad - dp(6), pad - dp(6), pad - dp(6));
+            bezel.setBackground(frame);
+            bezel.setPadding(pad, pad, pad, pad);
+        } else if (skin.bezelChrome) {
+            // A plate of the panel color with screws, a worn chrome ring, a dark lip at the glass
+            int pad = dp(18);
+            bezelBg.setCornerRadius(dp(6));
+            bezelBg.setStroke(dp(1), skin.bezelStroke);
+            GradientDrawable chrome = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{0xFFD9DEDE, 0xFF8E9696, 0xFFB8BFBF, 0xFF6C7474});
+            chrome.setCornerRadius(dp(12));
+            chrome.setStroke(dp(1), 0xFF1A1E1E);
+            GradientDrawable lip = new GradientDrawable();
+            lip.setCornerRadius(dp(8));
+            lip.setColor(0xFF050607);
+            lip.setStroke(dp(1), 0xFF3C4242);
+            LayerDrawable frame = new LayerDrawable(new Drawable[]{bezelBg, chrome, lip, new Screws(dp(7), dp(3))});
+            frame.setLayerInset(1, dp(10), dp(10), dp(10), dp(10));
+            frame.setLayerInset(2, pad - dp(2), pad - dp(2), pad - dp(2), pad - dp(2));
+            bezel.setBackground(frame);
+            bezel.setPadding(pad, pad, pad, pad);
         } else {
             // Thick black bezel with a grey rim, and a dark ring around the glass
             int pad = skin.bezelScrews ? dp(16) : dp(12);
@@ -1015,6 +1161,20 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             bezel.setPadding(pad, pad, pad, pad);
         }
         if (skin.lcdTheme >= 0) lcd.setTheme(skin.lcdTheme);
+        // a CRT's glass has rounded corners
+        if (skin.bezelCrt) {
+            int r = dp(14);
+            lcd.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override
+                public void getOutline(View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r);
+                }
+            });
+            lcd.setClipToOutline(true);
+        } else {
+            lcd.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            lcd.setClipToOutline(false);
+        }
         lcdCaption.setVisibility(skin.lcdCaption != null ? View.VISIBLE : View.GONE);
         lcdCaption.setText(skin.lcdCaption);
         lcdCaption.setTextColor(skin.statusText);
@@ -1036,7 +1196,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             GradientDrawable box = new GradientDrawable();
             box.setColor(skin.moduleBg);
             box.setCornerRadius(dp(5));
-            box.setStroke(dp(1), skin.bezelStroke);
+            box.setStroke(dp(1), skin.moduleStroke != 0 ? skin.moduleStroke : skin.bezelStroke);
             int pad = m == keypad ? dp(14) : dp(5);
             m.setBackground(m == keypad
                     ? new LayerDrawable(new Drawable[]{box, new Screws(dp(7), dp(2.5f))}) : box);

@@ -50,9 +50,14 @@ final class KeyButton extends View {
     private final RectF rect = new RectF();
     private final RectF tmp = new RectF();
     private final RectF window = new RectF();
+    private final Paint lampPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    {
+        lampPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        lampPaint.setLetterSpacing(0.08f);
+    }
     private final Path path = new Path();
 
-    private Skin skin = Skin.HANDHELD;
+    private Skin skin = Skin.UV_K1;
     private boolean pressed;
     /** Extra scale for this key's main label (e.g. the wide, short side keys). */
     private float labelScale = 1f;
@@ -99,7 +104,7 @@ final class KeyButton extends View {
         strokePaint.setStrokeCap(Paint.Cap.ROUND);
         strokePaint.setStrokeJoin(Paint.Join.ROUND);
         setContentDescription(label + (subLabel == null ? "" : " " + subLabel.replace('\n', ' ')));
-        setSkin(Skin.HANDHELD);
+        setSkin(Skin.UV_K1);
     }
 
     void setWide(boolean wide) {
@@ -149,13 +154,21 @@ final class KeyButton extends View {
             subPaint.setTypeface(bold);
         }
         strokePaint.setColor(skin.keyPrint);
-        if (skin.keyAnnunciator) {
-            // the legend glows through the smoked glass
+        if (skin.keyAnnunciator || skin.keyGlow) {
+            // the legend glows (through the smoked glass, or like the screen)
             float glow = getResources().getDisplayMetrics().density * 2.5f;
             int halo = (skin.keyPrint & 0x00FFFFFF) | 0x99000000;
             mainPaint.setShadowLayer(glow, 0, 0, halo);
             subPaint.setShadowLayer(glow, 0, 0, halo);
         } else {
+            mainPaint.clearShadowLayer();
+            subPaint.clearShadowLayer();
+        }
+        if (skin.keyAnnunciator && skin.sideGlass != null && isSideKey()) {
+            // printed on the colored glass, no glow
+            mainPaint.setColor(skin.sideGlass[3]);
+            subPaint.setColor(skin.sideGlass[3]);
+            strokePaint.setColor(skin.sideGlass[3]);
             mainPaint.clearShadowLayer();
             subPaint.clearShadowLayer();
         }
@@ -197,6 +210,10 @@ final class KeyButton extends View {
         float h = getHeight();
         if (skin.keyAnnunciator) {
             drawAnnunciator(canvas, w, h);
+            return;
+        }
+        if (skin.sideLamps && isSideKey()) {
+            drawSideLamp(canvas, w, h);
             return;
         }
         if (skin.sidePills && isSideKey()) {
@@ -290,13 +307,16 @@ final class KeyButton extends View {
         float in = frame + (pressed ? min * 0.012f : 0);
         tmp.set(rect.left + in, rect.top + in, rect.right - in, rect.bottom - in);
         float wr = r * 0.5f;
+        int[] glass = isSideKey() ? skin.sideGlass : null;
         if (pressed) {
             capPaint.setShader(new RadialGradient(tmp.centerX(), tmp.centerY(),
                     Math.max(tmp.width(), tmp.height()) * 0.6f,
-                    skin.keyLit, skin.keyCapPressed, Shader.TileMode.CLAMP));
+                    glass != null ? glass[2] : skin.keyLit, glass != null ? glass[1] : skin.keyCapPressed,
+                    Shader.TileMode.CLAMP));
         } else {
             capPaint.setShader(new LinearGradient(0, tmp.top, 0, tmp.bottom,
-                    skin.keyCapTop, skin.keyCap, Shader.TileMode.CLAMP));
+                    glass != null ? glass[0] : skin.keyCapTop, glass != null ? glass[1] : skin.keyCap,
+                    Shader.TileMode.CLAMP));
         }
         canvas.drawRoundRect(tmp, wr, wr, capPaint);
         capPaint.setShader(null);
@@ -313,9 +333,15 @@ final class KeyButton extends View {
             canvas.drawRect(tmp.left + 1, tmp.top + 1, tmp.right - 1, tmp.centerY(), capPaint);
             capPaint.setShader(null);
         }
-        strokePaint.setColor(skin.keyPrint);
+        strokePaint.setColor(glass != null ? glass[3] : skin.keyPrint);
 
-        window.set(tmp); // drawPrint reuses tmp
+        window.set(tmp); // drawPrint and drawWear reuse tmp
+        if (skin.weathered) drawWear(canvas, rect);
+        if (glass != null) {
+            // printed on the glass (see setSkin), not lit from behind
+            drawPrint(canvas, window);
+            return;
+        }
         if (pressed) {
             mainPaint.setColor(0xFFFFE6B0);
             subPaint.setColor(0xFFFFD890);
@@ -327,6 +353,80 @@ final class KeyButton extends View {
             subPaint.setColor(skin.keySubPrint);
             strokePaint.setColor(skin.keyPrint);
         }
+    }
+
+    /**
+     * Worn frame: a few spots where the black paint rubbed off to the metal along the
+     * edges, always the same for a given key.
+     */
+    private void drawWear(Canvas canvas, RectF frame) {
+        java.util.Random rnd = new java.util.Random(31L * key + 7);
+        float min = Math.min(frame.width(), frame.height());
+        capPaint.setShader(null);
+        for (int i = 0; i < 6; i++) {
+            float x, y;
+            float d = rnd.nextFloat() * min * 0.04f;
+            switch (rnd.nextInt(4)) {
+                case 0: x = frame.left + d; y = frame.top + rnd.nextFloat() * frame.height(); break;
+                case 1: x = frame.right - d; y = frame.top + rnd.nextFloat() * frame.height(); break;
+                case 2: x = frame.left + rnd.nextFloat() * frame.width(); y = frame.top + d; break;
+                default: x = frame.left + rnd.nextFloat() * frame.width(); y = frame.bottom - d; break;
+            }
+            float rx = min * (0.01f + rnd.nextFloat() * 0.035f), ry = rx * (0.4f + rnd.nextFloat() * 0.5f);
+            capPaint.setColor(0x80888C8A);
+            tmp.set(x - rx, y - ry, x + rx, y + ry);
+            canvas.drawOval(tmp, capPaint);
+        }
+        // the frame and glass gradients take the paint's alpha
+        capPaint.setColor(0xFF000000);
+    }
+
+    /**
+     * A round orange lamp in a chrome ring, its name printed on the body to the left,
+     * like the lit selector buttons of a field computer. Pressed, it flares up.
+     */
+    private void drawSideLamp(Canvas canvas, float w, float h) {
+        float d = h * 0.74f;
+        float lr = d / 2;
+        lampPaint.setTextSize(h * 0.27f);
+        lampPaint.setColor(skin.statusText);
+        float tw = lampPaint.measureText(label);
+        float gap = h * 0.22f;
+        float x0 = (w - (tw + gap + d)) / 2;
+        float cy = h / 2;
+        canvas.drawText(label, x0, cy - (lampPaint.descent() + lampPaint.ascent()) / 2, lampPaint);
+
+        float cx = x0 + tw + gap + lr;
+        capPaint.setColor(0xFF000000);
+        if (pressed) {
+            // halo on the body around the flaring lamp
+            capPaint.setShader(new RadialGradient(cx, cy, lr * 1.5f,
+                    new int[]{0xB0FFA030, 0x00FF8000}, null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, lr * 1.5f, capPaint);
+        }
+        // countersink shadow, chrome ring lit from above, black socket
+        capPaint.setShader(null);
+        capPaint.setColor(0x80000000);
+        canvas.drawCircle(cx, cy + lr * 0.06f, lr * 1.04f, capPaint);
+        capPaint.setColor(0xFF000000);
+        capPaint.setShader(new LinearGradient(0, cy - lr, 0, cy + lr,
+                0xFFE6E8E4, 0xFF5E615A, Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, cy, lr, capPaint);
+        capPaint.setShader(null);
+        canvas.drawCircle(cx, cy, lr * 0.80f, capPaint);
+        // the glass dome, lit from inside
+        float gr = lr * 0.70f;
+        capPaint.setShader(new RadialGradient(cx - gr * 0.15f, cy - gr * 0.2f, gr * 1.15f,
+                pressed ? new int[]{0xFFFFF6C8, 0xFFFFC040, 0xFFE86A00}
+                        : new int[]{0xFFFFC46A, 0xFFF07A14, 0xFF8A3600},
+                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, cy, gr, capPaint);
+        // specular reflection, top left
+        capPaint.setShader(null);
+        capPaint.setColor(0x99FFFFFF);
+        tmp.set(cx - gr * 0.55f, cy - gr * 0.68f, cx - gr * 0.05f, cy - gr * 0.30f);
+        canvas.drawOval(tmp, capPaint);
+        capPaint.setColor(0xFF000000);
     }
 
     private boolean isSideKey() {

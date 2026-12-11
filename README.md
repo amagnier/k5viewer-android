@@ -11,14 +11,35 @@ port. It needs no firmware changes and no third-party libraries.
 
 ## Screenshots
 
-Three themes, picked from the gear menu. Each one shows the firmware version
-the radio reports.
+Seven themes, picked from the gear menu. Each one shows the firmware version
+the radio reports. Quansheng-amp, Quansheng Boy, Quansheng-PIP and High contrast are shown without a radio connected.
 
 | Theme | Portrait | Landscape (rotated left) | LCD only (rotated right) |
 |---|---|---|---|
-| Handheld | <img src="docs/screenshots/handheld-portrait.png" width="160"> | <img src="docs/screenshots/handheld-landscape.png" width="356"> | <img src="docs/screenshots/handheld-lcd-only.png" width="356"> |
-| Desk transceiver | <img src="docs/screenshots/desk-portrait.png" width="160"> | <img src="docs/screenshots/desk-landscape.png" width="356"> | <img src="docs/screenshots/desk-lcd-only.png" width="356"> |
+| UV-K1 | <img src="docs/screenshots/uvk1-portrait.png" width="160"> | <img src="docs/screenshots/uvk1-landscape.png" width="356"> | <img src="docs/screenshots/uvk1-lcd-only.png" width="356"> |
+| High contrast | <img src="docs/screenshots/contrast-portrait.png" width="160"> | <img src="docs/screenshots/contrast-landscape.png" width="356"> | <img src="docs/screenshots/contrast-lcd-only.png" width="356"> |
 | Cockpit | <img src="docs/screenshots/cockpit-portrait.png" width="160"> | <img src="docs/screenshots/cockpit-landscape.png" width="356"> | <img src="docs/screenshots/cockpit-lcd-only.png" width="356"> |
+| Quansheng-amp | <img src="docs/screenshots/player-portrait.png" width="160"> | <img src="docs/screenshots/player-landscape.png" width="356"> | <img src="docs/screenshots/player-lcd-only.png" width="356"> |
+| Quansheng Boy | <img src="docs/screenshots/pocket-portrait.png" width="160"> | <img src="docs/screenshots/pocket-landscape.png" width="356"> | <img src="docs/screenshots/pocket-lcd-only.png" width="356"> |
+| Quansheng-PIP | <img src="docs/screenshots/wrist-portrait.png" width="160"> | <img src="docs/screenshots/wrist-landscape.png" width="356"> | <img src="docs/screenshots/wrist-lcd-only.png" width="356"> |
+| Desk transceiver | <img src="docs/screenshots/desk-portrait.png" width="160"> | <img src="docs/screenshots/desk-landscape.png" width="356"> | <img src="docs/screenshots/desk-lcd-only.png" width="356"> |
+
+## Start-up animations
+
+Each theme plays a short animation on the LCD when the app starts, inspired by
+what the theme looks like. They are skipped when the system's animations are
+turned off, and not replayed when the screen is rotated. All of them are also on
+one page: [docs/boot-animations/index.html](docs/boot-animations/index.html).
+
+| Theme | Animation | |
+|---|---|---|
+| UV-K1 | A cat runs in, leaps over a little handheld radio and sits; then the brand and the model | <img src="docs/boot-animations/uvk1.gif" width="260"> |
+| High contrast | The model in large letters and a filling progress bar, with no flashing | <img src="docs/boot-animations/contrast.gif" width="260"> |
+| Cockpit | A radar sweep lighting up echoes, beside the built-in self test ending in READY | <img src="docs/boot-animations/cockpit.gif" width="260"> |
+| Quansheng-amp | A scrolling title over a dancing 16-band spectrum analyzer | <img src="docs/boot-animations/player.gif" width="260"> |
+| Quansheng Boy | The power-on screen: the brand in heavy type creeps down to the middle, then a registered mark | <img src="docs/boot-animations/pocket.gif" width="260"> |
+| Quansheng-PIP | The CRT warms up, the boot log types out and a field operator waves at the READY prompt | <img src="docs/boot-animations/wrist.gif" width="260"> |
+| Desk transceiver | A wireframe 3D surface plot rising from flat, its peak and trough circling as the view turns | <img src="docs/boot-animations/desk.gif" width="260"> |
 
 ## Requirements
 
