@@ -355,7 +355,7 @@ final class Skin {
         WRIST.caption = "MODEL K-5";
         WRIST.captionText = 0xFFE2DDC2;
         WRIST.lcdTheme = LcdView.THEME_TERMINAL;
-        WRIST.bootAnimation = BootAnimation.TERMINAL;
+        WRIST.bootAnimation = BootAnimation.SIGNAL_LOCK;
         WRIST.keyLandscapeWide = true;
     }
 
