@@ -106,6 +106,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private LinearLayout statusGroup;
     /** Desk landscape: speaker grille and connectors left of the LCD. */
     private LinearLayout speakerPanel;
+    /** Speaker slots under the keypad ({@link Skin#speakerSlots}). */
+    private View speakerSlots;
     private SpeakerGrille grille;
     private LinearLayout brand;
     private TextView brandName;
@@ -569,6 +571,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         help.setOnClickListener(v -> showHelp());
         header = headerRow;
 
+        speakerSlots = new View(this);
+        speakerSlots.setBackground(new PocketArt.Speaker(getResources().getDisplayMetrics().density));
         speakerPanel = new LinearLayout(this);
         speakerPanel.setOrientation(LinearLayout.VERTICAL);
         grille = new SpeakerGrille(this);
@@ -693,7 +697,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
     private void arrange(Mode newMode) {
         if (newMode == mode) return;
         mode = newMode;
-        for (View v : new View[]{header, brand, bezel, lcdCaption, sideKeys, groove, keypad, speakerPanel, statusGroup, help, gear, lcdPlacard, keypadPlacard}) {
+        for (View v : new View[]{header, brand, bezel, lcdCaption, sideKeys, groove, keypad, speakerPanel, speakerSlots, statusGroup, help, gear, lcdPlacard, keypadPlacard}) {
             if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         }
         body.removeAllViews();
@@ -790,7 +794,21 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             LinearLayout.LayoutParams grooveLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2));
             grooveLp.setMargins(0, dp(8), 0, dp(6));
             body.addView(groove, grooveLp);
-            body.addView(keypad, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            if (skin.speakerSlots && tablet()) {
+                // tablets have room to spare: the keys keep to the top left, leaving an empty
+                // column on the right and a blank band at the bottom, the console's speaker in
+                // the corner where they meet
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                // a narrower margin on the left too, so the keys stay near the middle
+                row.addView(new View(this), new LinearLayout.LayoutParams(dp(PocketArt.SPEAKER_DP * 0.5f), LinearLayout.LayoutParams.MATCH_PARENT));
+                row.addView(keypad, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+                row.addView(new View(this), new LinearLayout.LayoutParams(dp(PocketArt.SPEAKER_DP * 0.5f), LinearLayout.LayoutParams.MATCH_PARENT));
+                body.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+                body.addView(speakerSlots, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(PocketArt.SPEAKER_BAND_DP)));
+            } else {
+                body.addView(keypad, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            }
             return;
         }
 
@@ -849,6 +867,10 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         LinearLayout.LayoutParams padLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT,
                 skin.keyLandscapeWide ? 0.8f : 1f);
         padLp.setMargins(skin.grooves ? dp(10) : dp(16), 0, 0, 0);
+        if (skin.speakerSlots && tablet()) {
+            // the full height of a tablet makes huge keys: keep them to a smaller grid in the middle
+            padLp.setMargins(dp(56), dp(56), dp(40), dp(56));
+        }
         if (merged && skin.keypadPlacard != null) {
             LinearLayout padCol = new LinearLayout(this);
             padCol.setOrientation(LinearLayout.VERTICAL);
@@ -858,6 +880,11 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         } else {
             row.addView(keypad, padLp);
         }
+    }
+
+    /** Smallest width of 600 dp or more: a tablet, with room for the theme's extras. */
+    private boolean tablet() {
+        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
     }
 
     private void setSystemBarsHidden(boolean hidden) {
@@ -912,14 +939,7 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(24), dp(8), dp(24), dp(8));
 
-        content.addView(settingsHeader("Theme"));
-        RadioGroup themes = new RadioGroup(this);
-        for (int i = 0; i < Skin.ALL.length; i++) {
-            themes.addView(settingsRadio(i, Skin.ALL[i].title, Skin.ALL[i] == skin));
-        }
-        themes.setOnCheckedChangeListener((g, id) -> setSkin(Skin.ALL[id]));
-        content.addView(themes);
-
+        // arrow keys first: the short section stays visible above the long theme list
         content.addView(settingsHeader("Arrow keys"));
         RadioGroup arrows = new RadioGroup(this);
         for (int i = 0; i < ARROW_CHOICES.length; i++) {
@@ -927,6 +947,14 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
         arrows.setOnCheckedChangeListener((g, id) -> setArrowsPref(ARROW_CHOICES[id]));
         content.addView(arrows);
+
+        content.addView(settingsHeader("Theme"));
+        RadioGroup themes = new RadioGroup(this);
+        for (int i = 0; i < Skin.ALL.length; i++) {
+            themes.addView(settingsRadio(i, Skin.ALL[i].title, Skin.ALL[i] == skin));
+        }
+        themes.setOnCheckedChangeListener((g, id) -> setSkin(Skin.ALL[id]));
+        content.addView(themes);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);

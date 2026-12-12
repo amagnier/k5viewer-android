@@ -11,7 +11,7 @@ port. It needs no firmware changes and no third-party libraries.
 
 ## Screenshots
 
-Seven themes, picked from the gear menu. Each one shows the firmware version
+Eight themes, picked from the gear menu. Each one shows the firmware version
 the radio reports. Quansheng-amp, Quansheng Boy, Quansheng-PIP and High contrast are shown without a radio connected.
 
 | Theme | Portrait | Landscape (rotated left) | LCD only (rotated right) |
@@ -30,6 +30,8 @@ Each theme plays a short animation on the LCD when the app starts, inspired by
 what the theme looks like. They are skipped when the system's animations are
 turned off, and not replayed when the screen is rotated. All of them are also on
 one page: [docs/boot-animations/index.html](docs/boot-animations/index.html).
+Changing the theme in the gear menu plays the new theme's animation when the
+menu is closed.
 
 | Theme | Animation | |
 |---|---|---|
@@ -39,6 +41,7 @@ one page: [docs/boot-animations/index.html](docs/boot-animations/index.html).
 | Quansheng-amp | A scrolling title over a dancing 16-band spectrum analyzer | <img src="docs/boot-animations/player.gif" width="260"> |
 | Quansheng Boy | The power-on screen: the brand in heavy type creeps down to the middle, then a registered mark | <img src="docs/boot-animations/pocket.gif" width="260"> |
 | Quansheng-PIP | The CRT warms up and a noisy oscilloscope trace settles into a clean sine wave as the frequency locks | <img src="docs/boot-animations/wrist.gif" width="260"> |
+| Lunar Lander | The arcade game: the lander descends over the moon with its FUEL / ALT / HS / VS readout and touches down on the 5X pad, GOOD LANDING | <img src="docs/boot-animations/lunar.gif" width="260"> |
 | Desk transceiver | A wireframe 3D surface plot rising from flat, its peak and trough circling as the view turns | <img src="docs/boot-animations/desk.gif" width="260"> |
 
 ## Requirements

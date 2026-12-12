@@ -153,6 +153,8 @@ final class Skin {
     boolean keyGrid;
     /** LCD glass with rounded corners. */
     boolean roundGlass;
+    /** On tablets in portrait, the console's slanted speaker slots under the keypad, in the bottom-right corner. */
+    boolean speakerSlots;
 
     private Skin(String id, String title, int[] bodyGradient, int bodyStroke, float bodyRadiusDp,
                  int statusText, int icon,
@@ -335,6 +337,7 @@ final class Skin {
         POCKET.keyLandscapeWide = true;
         // landscape: no brand / model / caption row, the LCD takes its height
         POCKET.brandHiddenLandscape = true;
+        POCKET.speakerSlots = true;
     }
 
     /**
