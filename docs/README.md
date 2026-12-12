@@ -2,9 +2,25 @@
 
 Back to the [main README](../README.md).
 
+- [Screenshots](#screenshots)
 - [Requirements](#requirements)
 - [Start-up animations](#start-up-animations)
 - [Protocol summary](#protocol-summary)
+
+## Screenshots
+
+Eight themes, picked from the gear menu. Each one shows the firmware version
+the radio reports. Quansheng-amp, Quansheng Boy, Quansheng-PIP and High contrast are shown without a radio connected.
+
+| Theme | Portrait | Landscape (rotated left) | LCD only (rotated right) |
+|---|---|---|---|
+| UV-K1 | <img src="screenshots/uvk1-portrait.png" width="160"> | <img src="screenshots/uvk1-landscape.png" width="356"> | <img src="screenshots/uvk1-lcd-only.png" width="356"> |
+| High contrast | <img src="screenshots/contrast-portrait.png" width="160"> | <img src="screenshots/contrast-landscape.png" width="356"> | <img src="screenshots/contrast-lcd-only.png" width="356"> |
+| Cockpit | <img src="screenshots/cockpit-portrait.png" width="160"> | <img src="screenshots/cockpit-landscape.png" width="356"> | <img src="screenshots/cockpit-lcd-only.png" width="356"> |
+| Quansheng-amp | <img src="screenshots/player-portrait.png" width="160"> | <img src="screenshots/player-landscape.png" width="356"> | <img src="screenshots/player-lcd-only.png" width="356"> |
+| Quansheng Boy | <img src="screenshots/pocket-portrait.png" width="160"> | <img src="screenshots/pocket-landscape.png" width="356"> | <img src="screenshots/pocket-lcd-only.png" width="356"> |
+| Quansheng-PIP | <img src="screenshots/wrist-portrait.png" width="160"> | <img src="screenshots/wrist-landscape.png" width="356"> | <img src="screenshots/wrist-lcd-only.png" width="356"> |
+| Desk transceiver | <img src="screenshots/desk-portrait.png" width="160"> | <img src="screenshots/desk-landscape.png" width="356"> | <img src="screenshots/desk-lcd-only.png" width="356"> |
 
 ## Requirements
 
