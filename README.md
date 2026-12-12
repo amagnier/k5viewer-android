@@ -24,38 +24,16 @@ the radio reports. Quansheng-amp, Quansheng Boy, Quansheng-PIP and High contrast
 | Quansheng-PIP | <img src="docs/screenshots/wrist-portrait.png" width="160"> | <img src="docs/screenshots/wrist-landscape.png" width="356"> | <img src="docs/screenshots/wrist-lcd-only.png" width="356"> |
 | Desk transceiver | <img src="docs/screenshots/desk-portrait.png" width="160"> | <img src="docs/screenshots/desk-landscape.png" width="356"> | <img src="docs/screenshots/desk-lcd-only.png" width="356"> |
 
-## Start-up animations
+## Documentation
 
-Each theme plays a short animation on the LCD when the app starts, inspired by
-what the theme looks like. They are skipped when the system's animations are
-turned off, and not replayed when the screen is rotated. All of them are also on
-one page: [docs/boot-animations/index.html](docs/boot-animations/index.html).
-Changing the theme in the gear menu plays the new theme's animation when the
-menu is closed.
-
-| Theme | Animation | |
-|---|---|---|
-| UV-K1 | A cat runs in, leaps over a little handheld radio and sits; then the brand and the model | <img src="docs/boot-animations/uvk1.gif" width="260"> |
-| High contrast | The model in large letters and a filling progress bar, with no flashing | <img src="docs/boot-animations/contrast.gif" width="260"> |
-| Cockpit | A radar sweep lighting up echoes, beside the built-in self test ending in READY | <img src="docs/boot-animations/cockpit.gif" width="260"> |
-| Quansheng-amp | A scrolling title over a dancing 16-band spectrum analyzer | <img src="docs/boot-animations/player.gif" width="260"> |
-| Quansheng Boy | The power-on screen: the brand in heavy type creeps down to the middle, then a registered mark | <img src="docs/boot-animations/pocket.gif" width="260"> |
-| Quansheng-PIP | The CRT warms up and a noisy oscilloscope trace settles into a clean sine wave as the frequency locks | <img src="docs/boot-animations/wrist.gif" width="260"> |
-| Lunar Lander | The arcade game: the lander descends over the moon with its FUEL / ALT / HS / VS readout and touches down on the 5X pad, GOOD LANDING | <img src="docs/boot-animations/lunar.gif" width="260"> |
-| Desk transceiver | A wireframe 3D surface plot rising from flat, its peak and trough circling as the view turns | <img src="docs/boot-animations/desk.gif" width="260"> |
-
-## Requirements
-
-- Firmware built with `ENABLE_FEAT_F4HWN_K5VIEWER` and `ENABLE_USB`. Every
-  preset except `Custom` (Fusion, FieldOps, Transfer, Labs, Max) has both.
-- An Android 8.0+ phone with USB host (OTG) support.
-- A **USB-C (male) to USB-A (female) OTG adapter** and a USB-A to USB-C data
-  cable. A direct USB-C to USB-C cable does not work: the radio's USB-C port
-  doesn't signal the phone (no CC pull-down resistor), so the phone never
-  switches to host mode and the app shows "NO RADIO". The OTG adapter forces
-  host mode.
+The [documentation page](docs/README.md) covers the
+[requirements](docs/README.md#requirements) (firmware build options, phone,
+OTG adapter), the [start-up animations](docs/README.md#start-up-animations) of
+each theme and the [protocol summary](docs/README.md#protocol-summary).
 
 ## Build & install
+
+Check the [requirements](docs/README.md#requirements) first.
 
 ```sh
 echo "sdk.dir=/path/to/android/sdk" > local.properties   # or set ANDROID_HOME
@@ -87,20 +65,6 @@ switch layouts.
 
 PTT is not offered: the firmware rejects PTT over serial on purpose, because
 the key release can't be guaranteed.
-
-## Protocol summary
-
-| Direction | Bytes | Meaning |
-|---|---|---|
-| phone → radio | `55 AA 00 00` | keepalive (sent every 250 ms) |
-| phone → radio | `AA 55 03 kk` | short press of key `kk` (`KEY_Code_e`) |
-| phone → radio | `AA 55 04 kk` | long press |
-| radio → phone | `F0\|flags AA 55 02 lenH lenL (idx + 8 bytes)… 0A` | screen diff |
-
-The 1024-byte frame is a row-major 128×64 bitmap: 16 bytes per row, bit 0 is
-the leftmost pixel, and a set bit is a dark pixel. Flags: bit 0 = deep sleep,
-bit 1 = red LED, bit 2 = green LED. The radio only transmits while the host
-asserts DTR, and the app sets it when it connects.
 
 ## Thanks
 
