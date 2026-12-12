@@ -41,6 +41,11 @@ The [documentation page](docs/README.md) covers the
 
 ## Install
 
+Reading this on a computer? Scan this QR code with the phone's camera to open
+the releases page on the phone:
+
+<img src="docs/releases-qr.png" width="180" alt="QR code to https://github.com/amagnier/k5viewer-android/releases/">
+
 1. On the phone, open the
    [releases page](https://github.com/amagnier/k5viewer-android/releases/) and
    download the `.apk` file of the latest release.
