@@ -25,6 +25,7 @@ final class LcdView extends View {
     static final int THEME_DMG = 6;
     static final int THEME_HIGH_CONTRAST = 7;
     static final int THEME_TERMINAL = 8;
+    static final int THEME_SCOPE = 9;
 
     // {background, pixel} pairs; a pixel color with alpha lets the backlight show through
     private static final int[][] THEMES = {
@@ -37,6 +38,7 @@ final class LcdView extends View {
             {0xFFA3AA68, 0xFF2C3320}, // handheld game console: dark olive on grey-green, dot matrix
             {0xFFFFFFFF, 0xFF000000}, // high contrast: pure black on pure white (21:1)
             {0xFF07150A, 0xFF46FF7E}, // field terminal: phosphor green CRT, with scanlines
+            {0xFF0E1A12, 0xFFC4F0A4}, // lunar lander: pale green on a scope CRT, with a reticle
     };
 
     private final byte[] frame = new byte[K5ViewerProtocol.FRAME_SIZE];
@@ -127,6 +129,7 @@ final class LcdView extends View {
         int bg = THEMES[theme][0];
         int fg = THEMES[theme][1];
         canvas.drawColor(bg);
+        if (theme == THEME_SCOPE) drawReticle(canvas);
 
         boolean booting = bootStyle != BootAnimation.NONE
                 && BootAnimation.render(bootStyle, raster, android.os.SystemClock.uptimeMillis() - bootStart, bootModel);
@@ -161,14 +164,46 @@ final class LcdView extends View {
             }
         }
         if (theme == THEME_DMG) drawDotGaps(canvas, bg);
-        if (theme == THEME_TERMINAL) drawCrt(canvas);
+        if (theme == THEME_TERMINAL) drawCrt(canvas, 0x1E46FF7E);
+        if (theme == THEME_SCOPE) drawCrt(canvas, 0x1A9CF08A);
     }
 
     private android.graphics.RadialGradient crtShade;
+    private int crtGlow;
     private final Paint crtPaint = new Paint();
+    private final Paint reticlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /**
+     * A scope reticle etched in the glass, under the picture: rings around the middle, a
+     * crosshair with a graduated horizontal axis, and ticks around the outer ring.
+     */
+    private void drawReticle(Canvas canvas) {
+        float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
+        float line = Math.max(1f, h / 160f);
+        reticlePaint.setStyle(Paint.Style.STROKE);
+        reticlePaint.setStrokeWidth(line);
+        reticlePaint.setColor(0x4A8FD07A);
+        float outer = h * 0.47f;
+        canvas.drawCircle(cx, cy, outer, reticlePaint);
+        canvas.drawCircle(cx, cy, h * 0.27f, reticlePaint);
+        canvas.drawLine(0, cy, w, cy, reticlePaint);
+        canvas.drawLine(cx, 0, cx, h, reticlePaint);
+        // graduations along the horizontal axis, longer every fifth
+        float step = w / 40f;
+        for (int i = -20; i <= 20; i++) {
+            float x = cx + i * step, tick = h * (i % 5 == 0 ? 0.045f : 0.022f);
+            canvas.drawLine(x, cy - tick, x, cy + tick, reticlePaint);
+        }
+        // ticks just outside the outer ring, every 10 degrees
+        for (int a = 0; a < 360; a += 10) {
+            double rad = Math.toRadians(a);
+            float c = (float) Math.cos(rad), s = (float) Math.sin(rad), len = h * (a % 30 == 0 ? 0.05f : 0.025f);
+            canvas.drawLine(cx + c * outer, cy + s * outer, cx + c * (outer + len), cy + s * (outer + len), reticlePaint);
+        }
+    }
 
     /** CRT look: a dark scanline under each pixel row, a faint glow in the middle, darker corners. */
-    private void drawCrt(Canvas canvas) {
+    private void drawCrt(Canvas canvas, int glow) {
         float cell = (float) (rowEdge[H] - rowEdge[0]) / H;
         if (cell >= 3) {
             crtPaint.setShader(null);
@@ -178,10 +213,11 @@ final class LcdView extends View {
                 canvas.drawRect(0, rowEdge[y + 1] - line, getWidth(), rowEdge[y + 1], crtPaint);
             }
         }
-        if (crtShade == null) {
+        if (crtShade == null || crtGlow != glow) {
+            crtGlow = glow;
             crtShade = new android.graphics.RadialGradient(getWidth() / 2f, getHeight() / 2f,
                     Math.max(getWidth(), getHeight()) * 0.62f,
-                    new int[]{0x1E46FF7E, 0x00000000, 0x99000000}, new float[]{0f, 0.55f, 1f},
+                    new int[]{glow, 0x00000000, 0x99000000}, new float[]{0f, 0.55f, 1f},
                     android.graphics.Shader.TileMode.CLAMP);
         }
         crtPaint.setShader(crtShade);

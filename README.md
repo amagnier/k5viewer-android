@@ -38,7 +38,7 @@ one page: [docs/boot-animations/index.html](docs/boot-animations/index.html).
 | Cockpit | A radar sweep lighting up echoes, beside the built-in self test ending in READY | <img src="docs/boot-animations/cockpit.gif" width="260"> |
 | Quansheng-amp | A scrolling title over a dancing 16-band spectrum analyzer | <img src="docs/boot-animations/player.gif" width="260"> |
 | Quansheng Boy | The power-on screen: the brand in heavy type creeps down to the middle, then a registered mark | <img src="docs/boot-animations/pocket.gif" width="260"> |
-| Quansheng-PIP | The CRT warms up, the boot log types out and a field operator waves at the READY prompt | <img src="docs/boot-animations/wrist.gif" width="260"> |
+| Quansheng-PIP | The CRT warms up and a noisy oscilloscope trace settles into a clean sine wave as the frequency locks | <img src="docs/boot-animations/wrist.gif" width="260"> |
 | Desk transceiver | A wireframe 3D surface plot rising from flat, its peak and trough circling as the view turns | <img src="docs/boot-animations/desk.gif" width="260"> |
 
 ## Requirements

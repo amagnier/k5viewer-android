@@ -18,10 +18,12 @@ final class BootAnimation {
     static final int SPECTRUM = 3;
     /** Handheld console: the power-on screen, the brand creeping down to the middle. */
     static final int BOOT_SCROLL = 4;
-    /** Field computer: the CRT warms up, the boot log types itself out and the operator waves. */
-    static final int TERMINAL = 5;
+    /** Field computer: the CRT warms up and a noisy scope trace settles as the frequency locks. */
+    static final int SIGNAL_LOCK = 5;
     /** High contrast: the model name and a progress bar; no motion beyond the bar, no flashing. */
     static final int PROGRESS = 6;
+    /** Lunar lander: a lander game, the craft braking down onto the 5X pad under its HUD. */
+    static final int LANDER = 7;
 
     private BootAnimation() {}
 
@@ -34,8 +36,9 @@ final class BootAnimation {
             case RADAR: return radar(r, t);
             case SPECTRUM: return spectrum(r, t);
             case BOOT_SCROLL: return bootScroll(r, t);
-            case TERMINAL: return terminal(r, t);
+            case SIGNAL_LOCK: return signalLock(r, t);
             case PROGRESS: return progress(r, t, model);
+            case LANDER: return lander(r, t);
             default: return false;
         }
     }
@@ -328,118 +331,16 @@ final class BootAnimation {
 
     // ---- Field computer ----
 
-    // short lines, leaving the right side of the screen to the operator
-    private static final String[] LOG = {
-            "FIELD TERM K5",
-            "MEM..64K   OK",
-            "RF MODULE  OK",
-            "LCD 128X64 OK",
-            "USB...STANDBY",
-            "> READY",
-    };
-    private static final int CHAR_MS = 22, LINE_PAUSE_MS = 110, WARMUP_MS = 500;
-    private static final int OPERATOR_X = 81, OPERATOR_Y = 2, OPERATOR_SCAN_MS = 600, WAVE_MS = 220;
+    private static final int WARMUP_MS = 500, LOCK_MS = 2000, READY_HOLD_MS = 1200;
+    private static final int SCOPE_TOP = 10, SCOPE_BOTTOM = 52, SCOPE_MID = 31;
 
-    // the field operator: a headset with an antenna and a mic, a jumpsuit with a radio in the
-    // chest pocket; arms down, then waving (23 x 30, drawn twice the size)
-    private static final String[] OPERATOR_DOWN = {
-            "........#..............",
-            ".......###.............",
-            "........#..............",
-            "......########.........",
-            ".....#........#........",
-            "....#..........#.......",
-            "...##..........##......",
-            "..###..##..##..###.....",
-            "..###..##..##..###.....",
-            "..###..........###.....",
-            "...###.#....#..##......",
-            "....#.#.####...#.......",
-            ".....#........#........",
-            "......########.........",
-            ".........##............",
-            ".....##########........",
-            "....#....##....##......",
-            "...#.#...##....#.#.....",
-            "...#.#.........#.#.....",
-            "...#.#.####....#.#.....",
-            "...#.#.#..#....#.#.....",
-            "...#.#.####....#.#.....",
-            "...##.#........###.....",
-            ".....##########........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            "....##...##...##.......",
-            "...###...##...###......",
-    };
-    private static final String[] OPERATOR_WAVE_A = {
-            "........#..............",
-            ".......###.............",
-            "........#..............",
-            "......########.........",
-            ".....#........#........",
-            "....#..........#.......",
-            "...##..........##......",
-            "..###..##..##..###.#.#.",
-            "..###..##..##..###.###.",
-            "..###..........###.###.",
-            "...###.#....#..##..###.",
-            "....#.#.####...#...#...",
-            ".....#........#...#....",
-            "......########....#....",
-            ".........##......#.....",
-            ".....##########..#.....",
-            "....#....##....##......",
-            "...#.#...##....#.......",
-            "...#.#.........#.......",
-            "...#.#.####....#.......",
-            "...#.#.#..#....#.......",
-            "...#.#.####....#.......",
-            "...##.#........#.......",
-            ".....##########........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            "....##...##...##.......",
-            "...###...##...###......",
-    };
-    private static final String[] OPERATOR_WAVE_B = {
-            "........#..............",
-            ".......###.............",
-            "........#..............",
-            "......########.........",
-            ".....#........#........",
-            "....#..........#.......",
-            "...##..........##......",
-            "..###..##..##..###..#.#",
-            "..###..##..##..###..###",
-            "..###..........###..###",
-            "...###.#....#..##...###",
-            "....#.#.####...#....#..",
-            ".....#........#....#...",
-            "......########....#....",
-            ".........##.......#....",
-            ".....##########..#.....",
-            "....#....##....##......",
-            "...#.#...##....#.......",
-            "...#.#.........#.......",
-            "...#.#.####....#.......",
-            "...#.#.#..#....#.......",
-            "...#.#.####....#.......",
-            "...##.#........#.......",
-            ".....##########........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            ".....#...##...#........",
-            "....##...##...##.......",
-            "...###...##...###......",
-    };
+    /** A repeatable pseudo-random number in [0, 1), for the trace's noise. */
+    private static double hash(double a, double b) {
+        double s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+        return s - Math.floor(s);
+    }
 
-    private static boolean terminal(Raster r, long t) {
+    private static boolean signalLock(Raster r, long t) {
         if (t < 300) {
             // the beam: a dot opening into a line across the middle
             int half = Math.round(64 * easeOut(t / 300f));
@@ -453,29 +354,51 @@ final class BootAnimation {
             return true;
         }
         long u = t - WARMUP_MS;
-        long lineStart = 0;
-        int y = 2;
-        boolean ready = true;
-        for (String line : LOG) {
-            long typed = (u - lineStart) / CHAR_MS;
-            if (typed < 0) { ready = false; break; }
-            int n = (int) Math.min(line.length(), typed);
-            int end = r.text(line.substring(0, n), 2, y, 1);
-            boolean typing = n < line.length();
-            boolean lastLine = line == LOG[LOG.length - 1];
-            // block cursor after the text being typed, blinking at the prompt
-            if (typing || (lastLine && (u / 400) % 2 == 0)) r.fill(end + 1, y, 5, 7);
-            if (typing) { ready = false; break; }
-            lineStart += line.length() * (long) CHAR_MS + LINE_PAUSE_MS;
-            y += 10;
-        }
-        long readyAt = lineStart;
+        float lock = clamp((u - 200) / (float) (LOCK_MS - 200));
+        float noise = 1 - easeOut(lock);
 
-        // the operator, painted in from the top like the beam, then waving once the log is done
-        String[] pose = !ready ? OPERATOR_DOWN : ((u - readyAt) / WAVE_MS) % 2 == 0 ? OPERATOR_WAVE_A : OPERATOR_WAVE_B;
-        int rows = Math.min(pose.length, (int) (pose.length * u / OPERATOR_SCAN_MS));
-        r.blit(java.util.Arrays.copyOf(pose, rows), OPERATOR_X, OPERATOR_Y, 2);
-        return !ready || u < readyAt + 6 * WAVE_MS;
+        // the graticule
+        int top = SCOPE_TOP, bottom = SCOPE_BOTTOM, mid = SCOPE_MID;
+        r.frame(0, top, Raster.W, bottom - top + 1);
+        for (int x = 32; x < Raster.W; x += 32) r.line(x, top + 2, x, bottom - 2, true);
+        r.line(2, mid, Raster.W - 3, mid, true);
+        for (int x = 4; x < Raster.W; x += 8) { r.set(x, mid - 1); r.set(x, mid + 1); }
+
+        // the trace, drawn by the beam on its first pass, noisy until the signal locks
+        double sweep = u < 500 ? 2 + (Raster.W - 4) * u / 500.0 : Raster.W - 2;
+        long frameNo = u / 40;
+        double amp = 6 + 12 * easeOut(lock);
+        double k = 2 * Math.PI * 2.5 / (Raster.W - 2) * (1 + 0.5 * noise * Math.sin(u * 0.004));
+        int px = -1, py = 0;
+        for (int x = 1; x <= sweep; x++) {
+            double y = mid - amp * Math.sin(k * x - u * 0.006) + noise * (hash(x, frameNo) - 0.5) * 22;
+            int iy = (int) Math.max(top + 1, Math.min(bottom - 1, Math.round(y)));
+            if (px >= 0) r.line(px, py, x, iy); else r.set(x, iy);
+            px = x;
+            py = iy;
+        }
+
+        // the frequency tuning in, and the signal bars
+        double f = u >= LOCK_MS ? 145.5 : 145.5 + 24 * noise * Math.sin(u * 0.011);
+        r.text("CH1", 1, 1, 1);
+        r.text(String.format(java.util.Locale.US, "%07.3f", f), 26, 1, 1);
+        r.text("MHZ", 72, 1, 1);
+        for (int i = 0; i < 4; i++) {
+            int h = 2 + i * 2;
+            if (lock > (i + 1) / 4.2f) r.fill(104 + i * 6, 8 - h, 4, h);
+            else r.set(105 + i * 6, 7);
+        }
+
+        // the status line: scanning, then LOCK and a blinking prompt
+        if (u < LOCK_MS) {
+            r.text("SCAN...".substring(0, 4 + (int) (u / 200 % 4)), 1, 56, 1);
+        } else {
+            r.fill(1, 55, Raster.textWidth("LOCK", 1) + 2, 9);
+            textInverse(r, "LOCK", 2, 56);
+            int end = r.text("> READY", 76, 56, 1);
+            if ((u / 400) % 2 == 0) r.fill(end + 1, 56, 5, 7);
+        }
+        return u < LOCK_MS + READY_HOLD_MS;
     }
 
     // ---- High contrast ----
@@ -488,5 +411,94 @@ final class BootAnimation {
         int fill = Math.round((w - 8) * easeOut(t / 1400f));
         r.fill(x + 4, y + 4, fill, h - 8);
         return t < 1800;
+    }
+
+    // ---- Lunar lander ----
+
+    /** Jagged moonscape, left to right; the flat stretches are the landing pads. */
+    private static final int[][] TERRAIN = {
+            {0, 50}, {7, 44}, {13, 52}, {20, 47}, {27, 52}, {37, 52}, {43, 47}, {50, 43}, {56, 48},
+            {63, 42}, {70, 49}, {79, 55}, {97, 55}, {103, 45}, {110, 52}, {117, 41}, {127, 47},
+    };
+    private static final String[] LANDER_SPRITE = {
+            "..#####..",
+            ".#.....#.",
+            ".#.###.#.",
+            ".#.....#.",
+            "#########",
+            ".#.....#.",
+            "#.......#",
+    };
+    private static final int DESCENT_MS = 2600;
+    /** Where the lander starts, and where it sets down on the 5X pad (sprite top-left). */
+    private static final int LANDER_X0 = 4, LANDER_Y0 = 17, PAD_X = 84, PAD_Y = 55 - 7;
+
+    /** The lander's top-left corner at {@code t} ms: drifting right, braking to a soft touchdown. */
+    private static double[] landerAt(long t) {
+        float k = clamp(t / (float) DESCENT_MS);
+        double x = LANDER_X0 + (PAD_X - LANDER_X0) * easeOut(k * 1.25f);
+        // slow to start sinking (clearing the peaks), braked to zero at touchdown
+        double y = LANDER_Y0 + (PAD_Y - LANDER_Y0) * (3 * k * k - 2 * k * k * k);
+        return new double[]{x, y};
+    }
+
+    /**
+     * A lander game: vector terrain with 2X and 5X pads, the fuel, altitude and speed readouts,
+     * the craft firing its descent engine and braking thruster down onto the 5X pad, a puff of
+     * dust, then the landing message and the points.
+     */
+    private static boolean lander(Raster r, long t) {
+        for (int i = 1; i < TERRAIN.length; i++) {
+            r.line(TERRAIN[i - 1][0], TERRAIN[i - 1][1], TERRAIN[i][0], TERRAIN[i][1]);
+        }
+        // the pads' score multipliers, under them
+        r.text("2X", 27, 55, 1);
+        r.text("5X", 83, 57, 1);
+        // a few stars, clear of the messages
+        for (int[] s : new int[][]{{40, 17}, {101, 18}, {6, 31}, {122, 34}, {18, 39}, {112, 27}}) r.set(s[0], s[1]);
+
+        long u = Math.min(t, DESCENT_MS);
+        double[] p = landerAt(u), q = landerAt(Math.max(0, u - 100));
+        int x = (int) Math.round(p[0]), y = (int) Math.round(p[1]);
+        boolean flying = t < DESCENT_MS;
+        // readouts: speeds from the last 100 ms, scaled up like a game's
+        int hs = flying ? (int) Math.round((p[0] - q[0]) * 40) : 0;
+        int vs = flying ? (int) Math.round((p[1] - q[1]) * 40) : 0;
+        int alt = (int) Math.round((PAD_Y - p[1]) * 25);
+        int fuel = 840 - (int) (u * 0.21f);
+        r.text(String.format(java.util.Locale.ROOT, "FUEL %04d", fuel), 0, 0, 1);
+        r.text(String.format(java.util.Locale.ROOT, "ALT %04d", alt), 81, 0, 1);
+        r.text(String.format(java.util.Locale.ROOT, "HS %03d", hs), 0, 8, 1);
+        r.text(String.format(java.util.Locale.ROOT, "VS %03d", vs), 93, 8, 1);
+
+        r.blit(LANDER_SPRITE, x, y);
+        if (flying) {
+            // descent engine: a flickering flame under the craft, shorter as it slows down
+            float k = u / (float) DESCENT_MS;
+            int len = 2 + Math.round(5 * (1 - k)) + (int) ((t / 70) % 2);
+            for (int j = 0; j < len; j++) {
+                int half = j < 3 ? 1 : 0;
+                r.line(x + 4 - half, y + 7 + j, x + 4 + half, y + 7 + j);
+            }
+            // braking the drift: puffs from the thruster on the leading side
+            if (hs > 6 && (t / 90) % 2 == 0) {
+                r.set(x + 10, y + 2);
+                r.set(x + 12, y + 1);
+                r.set(x + 12, y + 3);
+            }
+            return true;
+        }
+        long after = t - DESCENT_MS;
+        if (after < 450) {
+            // dust thrown out along the pad
+            int d = 2 + (int) (after / 45);
+            for (int s = -1; s <= 1; s += 2) {
+                r.set(x + 4 + s * (5 + d), 53 - (int) (after / 150));
+                r.set(x + 4 + s * (3 + d / 2), 54);
+            }
+        }
+        if (after > 300) r.textCentered("GOOD LANDING", 19, 1);
+        if (after > 800) r.textCentered("5X  250 POINTS", 28, 1);
+        return after < 1900;
     }
 }

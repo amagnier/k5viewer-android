@@ -473,8 +473,12 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         else if (skin.caption != null) caption.setText(v != null ? v.toUpperCase(java.util.Locale.ROOT) : skin.caption);
     }
 
+    private String statusMessage = "";
+
     private void setStatus(String text) {
-        if (status != null) status.setText(text);
+        statusMessage = text;
+        // the masking tape label is written in capitals
+        if (status != null) status.setText(skin.statusTape ? text.toUpperCase(java.util.Locale.ROOT) : text);
     }
 
     private void setLeds(int flags) {
@@ -730,6 +734,13 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
             status.setEllipsize(null);
             header.addView(statusGroup, 0, wrap());
         }
+        if (skin.statusTape) {
+            // the tape is stuck a little away from the LEDs, the text written inside it
+            status.setPadding(dp(12), dp(4), dp(12), dp(5));
+            ((LinearLayout.LayoutParams) status.getLayoutParams()).leftMargin = dp(6);
+        } else {
+            ((LinearLayout.LayoutParams) status.getLayoutParams()).leftMargin = 0;
+        }
         // Desk landscape: the brand row spans the LCD and the keypad, with the gear at its end
         if (speaker || merged) {
             brand.addView(help, new LinearLayout.LayoutParams(dp(32), dp(32)));
@@ -919,10 +930,15 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
+        Skin before = skin;
         new AlertDialog.Builder(this)
                 .setTitle("Settings")
                 .setView(scroll)
                 .setPositiveButton("Done", null)
+                // the new theme's start-up animation, once the dialog no longer hides the LCD
+                .setOnDismissListener(d -> {
+                    if (skin != before && animationsEnabled()) lcd.playBoot(skin.bootAnimation, forModel("UV-K5"));
+                })
                 .show();
     }
 
@@ -1050,6 +1066,9 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
 
         status.setTextColor(skin.statusText);
+        status.setBackground(skin.statusTape ? new Tape(getResources().getDisplayMetrics().density) : null);
+        setStatus(statusMessage);
+        status.setTypeface(skin.statusTape ? Typeface.create("sans-serif-condensed", Typeface.BOLD) : Typeface.DEFAULT);
         if (ledRed != null) setLeds(ledFlags);
         bannerVersion.setTextColor(skin.brandText);
         if (skin.topBanner) {
@@ -1088,11 +1107,14 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         caption.setVisibility(skin.caption != null ? View.VISIBLE : View.GONE);
         caption.setText(skin.caption);
         caption.setTextColor(skin.statusText);
-        GradientDrawable plate = skin.brandBg != 0
+        GradientDrawable plate = skin.captionPlate != null
+                ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, skin.captionPlate)
+                : skin.brandBg != 0
                 ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{skin.brandBg, skin.brandBg})
                 : new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2C2E32, 0xFF242629});
         plate.setCornerRadius(dp(3));
-        plate.setStroke(dp(1), skin.brandStroke != 0 ? skin.brandStroke : 0xFF0E0F10);
+        plate.setStroke(dp(1), skin.captionPlate != null ? 0xFF4A5155
+                : skin.brandStroke != 0 ? skin.brandStroke : 0xFF0E0F10);
         if (skin.brandBg != 0) caption.setTextColor(skin.brandText);
         if (skin.captionText != 0) caption.setTextColor(skin.captionText);
         caption.setBackground(skin.captionPlain ? null : plate);
@@ -1162,8 +1184,8 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         }
         if (skin.lcdTheme >= 0) lcd.setTheme(skin.lcdTheme);
         // a CRT's glass has rounded corners
-        if (skin.bezelCrt) {
-            int r = dp(14);
+        if (skin.bezelCrt || skin.roundGlass) {
+            int r = dp(skin.bezelCrt ? 14 : 10);
             lcd.setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override
                 public void getOutline(View v, android.graphics.Outline o) {
@@ -1188,6 +1210,12 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
 
         // Key modules: black avionics-style boxes around the side keys and the keypad
         for (View m : new View[]{sideKeys, keypad}) {
+            if (skin.keyGrid) {
+                // engraved lines between the cells: 4 x 4 keypad, the two side keys
+                m.setBackground(m == keypad ? new KeyGrid(4, 4, dp(1)) : new KeyGrid(2, 1, dp(1)));
+                m.setPadding(0, 0, 0, 0);
+                continue;
+            }
             if (skin.moduleBg == 0) {
                 m.setBackground(null);
                 m.setPadding(0, 0, 0, 0);
@@ -1243,6 +1271,99 @@ public class MainActivity extends Activity implements UsbCdcLink.Listener, K5Vie
         band.setLayerGravity(3, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
         band.setLayerHeight(3, dp(3));
         return band;
+    }
+
+    /** Engraved lines between the cells of a grid of equal columns and rows (not around it). */
+    private static final class KeyGrid extends Drawable {
+        private final int cols, rows;
+        private final float line;
+        private final Paint paint = new Paint();
+
+        KeyGrid(int cols, int rows, float line) {
+            this.cols = cols;
+            this.rows = rows;
+            this.line = line;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            float inset = line * 4;
+            for (int i = 1; i < cols; i++) {
+                float x = b.left + b.width() * i / (float) cols;
+                paint.setColor(0x50000000);
+                canvas.drawRect(x - line, b.top + inset, x, b.bottom - inset, paint);
+                paint.setColor(0x80E8EEF0);
+                canvas.drawRect(x, b.top + inset, x + line, b.bottom - inset, paint);
+            }
+            for (int j = 1; j < rows; j++) {
+                float y = b.top + b.height() * j / (float) rows;
+                paint.setColor(0x50000000);
+                canvas.drawRect(b.left + inset, y - line, b.right - inset, y, paint);
+                paint.setColor(0x80E8EEF0);
+                canvas.drawRect(b.left + inset, y, b.right - inset, y + line, paint);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    /**
+     * A strip of masking tape: cream paper, slightly tilted, with torn ends and a little
+     * shading where it lifts off the panel.
+     */
+    private static final class Tape extends Drawable {
+        private final float density;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+
+        Tape(float density) {
+            this.density = density;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            float w = b.width(), h = b.height(), tear = density * 2.5f;
+            canvas.save();
+            canvas.rotate(-1.2f, b.exactCenterX(), b.exactCenterY());
+            path.reset();
+            path.moveTo(b.left + tear * 0.4f, b.top);
+            path.lineTo(b.right - tear * 0.6f, b.top + density);
+            // torn right end
+            for (int k = 1; k <= 4; k++) {
+                path.lineTo(b.right - (k % 2 == 0 ? tear : 0), b.top + h * k / 4f);
+            }
+            path.lineTo(b.left + tear * 0.5f, b.bottom - density * 0.5f);
+            // torn left end
+            for (int k = 3; k >= 1; k--) {
+                path.lineTo(b.left + (k % 2 == 0 ? tear : 0), b.top + h * k / 4f);
+            }
+            path.close();
+            paint.setShader(null);
+            paint.setColor(0x40000000);
+            canvas.save();
+            canvas.translate(density * 0.8f, density * 1.2f);
+            canvas.drawPath(path, paint);
+            canvas.restore();
+            paint.setShader(new android.graphics.LinearGradient(b.left, b.top, b.left, b.bottom,
+                    0xFFEFE8D2, 0xFFDCD2B6, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawPath(path, paint);
+            // the ends, where it lifts a little, are darker
+            paint.setShader(new android.graphics.LinearGradient(b.left, 0, b.left + w * 0.12f, 0,
+                    0x22000000, 0, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawPath(path, paint);
+            paint.setShader(new android.graphics.LinearGradient(b.right, 0, b.right - w * 0.12f, 0,
+                    0x22000000, 0, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawPath(path, paint);
+            canvas.restore();
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** An engraved line: dark on one side, light on the other, along its longer side. */

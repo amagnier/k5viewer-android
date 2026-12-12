@@ -141,6 +141,18 @@ final class Skin {
     boolean bezelCrt;
     /** Start-up animation on the LCD ({@link BootAnimation}). */
     int bootAnimation = BootAnimation.NONE;
+    /** The connection status written on a strip of masking tape stuck on the panel. */
+    boolean statusTape;
+    /** Caption plate as a light metal tag: {top, bottom} (null = dark plate). */
+    int[] captionPlate;
+    /** Chrome guard rails on both sides of each side key lamp ({@link #sideLamps}). */
+    boolean lampGuards;
+    /** Each key on a square metal mount screwed to the panel, its badge on a tab at the mount's corner. */
+    boolean keyMounts;
+    /** Engraved lines between the keypad's cells and between the side keys. */
+    boolean keyGrid;
+    /** LCD glass with rounded corners. */
+    boolean roundGlass;
 
     private Skin(String id, String title, int[] bodyGradient, int bodyStroke, float bodyRadiusDp,
                  int statusText, int icon,
@@ -321,6 +333,8 @@ final class Skin {
         POCKET.lcdTheme = LcdView.THEME_DMG;
         POCKET.bootAnimation = BootAnimation.BOOT_SCROLL;
         POCKET.keyLandscapeWide = true;
+        // landscape: no brand / model / caption row, the LCD takes its height
+        POCKET.brandHiddenLandscape = true;
     }
 
     /**
@@ -355,8 +369,10 @@ final class Skin {
         WRIST.caption = "MODEL K-5";
         WRIST.captionText = 0xFFE2DDC2;
         WRIST.lcdTheme = LcdView.THEME_TERMINAL;
-        WRIST.bootAnimation = BootAnimation.TERMINAL;
+        WRIST.bootAnimation = BootAnimation.SIGNAL_LOCK;
         WRIST.keyLandscapeWide = true;
+        // landscape: no brand / caption row, the LCD takes its height
+        WRIST.brandHiddenLandscape = true;
     }
 
     /**
@@ -381,7 +397,50 @@ final class Skin {
         HIGH_CONTRAST.bootAnimation = BootAnimation.PROGRESS;
     }
 
-    static final Skin[] ALL = {UV_K1, HIGH_CONTRAST, COCKPIT, PLAYER, POCKET, WRIST, DESK};
+    /**
+     * A lunar lander's control panel: worn light grey paint, a screwed gunmetal bezel around a
+     * green scope CRT with a reticle, the status on masking tape, orange lamps between chrome
+     * guards, charcoal keys with cream print on screwed metal mounts.
+     */
+    static final Skin LUNAR = new Skin("lunar", "Lunar Lander",
+            new int[]{0xFF6F787C, 0xFF60696D, 0xFF51595D}, 0xFF181B1D, 22,
+            0xFF1E2224, 0xFF1E2224,
+            0xFF22262A, 0, 0, true,
+            0xFF2F3437, 0xFF0D0F10,
+            0xFF33373A, 0xFF4B5054, 0xFF222527, 0xFF0B0C0D, 0xFF5F6569,
+            0xFFF2E7CB, 0xFFF2E7CB, 0.14f, false, true);
+
+    static {
+        LUNAR.keyHighlight = 0x1CFFFFFF;
+        LUNAR.keyPrintScale = 0.84f;
+        LUNAR.keyBoldPrint = true;
+        LUNAR.keySubCaps = true;
+        LUNAR.keyMounts = true;
+        LUNAR.keyGrid = true;
+        LUNAR.panelGradient = new int[]{0xFF9AA4A8, 0xFF8F999D, 0xFF838D91};
+        LUNAR.panelInsetX = 6;
+        LUNAR.panelInsetY = 6;
+        LUNAR.weathered = true;
+        LUNAR.screws = true;
+        LUNAR.bezelScrews = true;
+        LUNAR.roundGlass = true;
+        LUNAR.grooves = true;
+        LUNAR.ledRings = true;
+        LUNAR.statusTape = true;
+        LUNAR.sideLamps = true;
+        LUNAR.lampGuards = true;
+        LUNAR.model = "UV-K5";
+        LUNAR.modelHidden = true;
+        LUNAR.caption = "MODEL K-5";
+        LUNAR.captionText = 0xFF1E2224;
+        LUNAR.captionPlate = new int[]{0xFFDDE1E2, 0xFFB4BABD};
+        LUNAR.lcdTheme = LcdView.THEME_SCOPE;
+        LUNAR.bootAnimation = BootAnimation.LANDER;
+        LUNAR.keyLandscapeWide = true;
+        LUNAR.brandHiddenLandscape = true;
+    }
+
+    static final Skin[] ALL = {UV_K1, HIGH_CONTRAST, COCKPIT, PLAYER, POCKET, WRIST, LUNAR, DESK};
 
     static Skin byId(String id) {
         for (Skin s : ALL) if (s.id.equals(id)) return s;
