@@ -141,4 +141,48 @@ final class PocketArt {
         @Override public void setColorFilter(ColorFilter cf) { }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
+
+    /** Width of the empty column right of the keypad, and height of the band under it, in dp ({@link Speaker}). */
+    static final float SPEAKER_DP = 150, SPEAKER_BAND_DP = 72;
+
+    /**
+     * The console's speaker in the bottom-right corner: six slanted slots cut in the shell,
+     * a dark recess with a light lower edge.
+     */
+    static final class Speaker extends Drawable {
+        private static final int SLOTS = 6;
+        private final float dp;
+        private final Paint hole = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint lip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        Speaker(float dp) {
+            this.dp = dp;
+            hole.setColor(0x55000000);
+            lip.setColor(0x99FFFFFF);
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            Rect b = getBounds();
+            float w = 6 * dp, len = 44 * dp, gap = 13 * dp;
+            // clear of the large rounded corner of the shell
+            float right = b.right - 46 * dp, cy = b.top + b.height() * 0.5f;
+            for (int i = 0; i < SLOTS; i++) {
+                float cx = right - (SLOTS - 1 - i) * gap;
+                c.save();
+                c.rotate(30, cx, cy); // top leaning right, like the console
+                r.set(cx - w / 2, cy - len / 2, cx + w / 2, cy + len / 2);
+                r.offset(dp * 0.8f, dp * 0.8f);
+                c.drawRoundRect(r, w / 2, w / 2, lip);
+                r.offset(-dp * 0.8f, -dp * 0.8f);
+                c.drawRoundRect(r, w / 2, w / 2, hole);
+                c.restore();
+            }
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(ColorFilter cf) { }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
 }
