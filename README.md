@@ -37,6 +37,8 @@ The [documentation page](docs/README.md) covers the
   switches to host mode and the app shows "NO RADIO". The OTG adapter forces
   host mode.
 
+<img src="docs/otg-connection.png" width="720" alt="Phone connected to the radio through a USB-C to USB-A OTG adapter and a USB-A to USB-C cable; a direct USB-C to USB-C cable does not work">
+
 ## Install
 
 1. On the phone, open the
