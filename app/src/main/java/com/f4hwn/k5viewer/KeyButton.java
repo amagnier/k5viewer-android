@@ -56,6 +56,9 @@ final class KeyButton extends View {
         lampPaint.setLetterSpacing(0.08f);
     }
     private final Path path = new Path();
+    /** The metal mount the key is screwed on ({@link Skin#keyMounts}). */
+    private final RectF mount = new RectF();
+    private Screws mountScrews;
 
     private Skin skin = Skin.UV_K1;
     private boolean pressed;
@@ -205,6 +208,11 @@ final class KeyButton extends View {
     }
 
     @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        mountScrews = null; // sized after the mount
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
         float w = getWidth();
         float h = getHeight();
@@ -225,7 +233,16 @@ final class KeyButton extends View {
         float margin = Math.min(w, h) * 0.12f;
         float drop = skin.keyFlat ? 0 : unit * 0.6f;
         float marginX = wide ? Math.min(w, h) * 0.04f : margin;
-        rect.set(marginX, margin, w - marginX, h - margin - drop);
+        if (skin.keyMounts) {
+            // the metal mount fills the cell; the cap sits well inside it
+            float mm = Math.min(w, h) * 0.05f;
+            mount.set(mm, mm, w - mm, h - mm);
+            drawMount(canvas, mount);
+            float in = Math.min(w, h) * 0.14f;
+            rect.set(mount.left + in, mount.top + in * 0.85f, mount.right - in, mount.bottom - in * 1.05f - drop);
+        } else {
+            rect.set(marginX, margin, w - marginX, h - margin - drop);
+        }
         if (skin.keyRound) {
             // a circle centered in the cell, as large as fits
             float d = Math.min(rect.width(), rect.height());
@@ -392,11 +409,19 @@ final class KeyButton extends View {
         lampPaint.setColor(skin.statusText);
         float tw = lampPaint.measureText(label);
         float gap = h * 0.22f;
-        float x0 = (w - (tw + gap + d)) / 2;
+        // guard rails beside the lamp: their width and the room they take on each side
+        float guardW = skin.lampGuards ? h * 0.13f : 0;
+        float guardOut = skin.lampGuards ? lr * 0.22f + guardW : 0;
+        float x0 = (w - (tw + gap + d + 2 * guardOut)) / 2;
         float cy = h / 2;
         canvas.drawText(label, x0, cy - (lampPaint.descent() + lampPaint.ascent()) / 2, lampPaint);
 
-        float cx = x0 + tw + gap + lr;
+        float cx = x0 + tw + gap + guardOut + lr;
+        if (skin.lampGuards) {
+            for (int s = -1; s <= 1; s += 2) {
+                drawGuard(canvas, cx + s * (lr + guardOut - guardW / 2), cy, guardW, h * 0.94f);
+            }
+        }
         capPaint.setColor(0xFF000000);
         if (pressed) {
             // halo on the body around the flaring lamp
@@ -426,6 +451,78 @@ final class KeyButton extends View {
         capPaint.setColor(0x99FFFFFF);
         tmp.set(cx - gr * 0.55f, cy - gr * 0.68f, cx - gr * 0.05f, cy - gr * 0.30f);
         canvas.drawOval(tmp, capPaint);
+        capPaint.setColor(0xFF000000);
+    }
+
+    /**
+     * A square plate of brushed light metal, lit from the top left, with a dark outline and
+     * a small slotted screw in each corner.
+     */
+    private void drawMount(Canvas canvas, RectF m) {
+        float min = Math.min(m.width(), m.height());
+        float r = min * 0.06f;
+        capPaint.setShader(null);
+        capPaint.setColor(0x55000000);
+        canvas.drawRoundRect(m.left, m.top + min * 0.02f, m.right, m.bottom + min * 0.02f, r, r, capPaint);
+        capPaint.setShader(new LinearGradient(m.left, m.top, m.right, m.bottom,
+                0xFFB9C1C4, 0xFF7C8589, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(m, r, r, capPaint);
+        capPaint.setShader(null);
+        strokePaint.setColor(0xFF2B3033);
+        strokePaint.setStrokeWidth(Math.max(1f, min * 0.012f));
+        canvas.drawRoundRect(m, r, r, strokePaint);
+        // dark recess the cap sits in
+        float in = min * 0.10f;
+        capPaint.setColor(0xFF1E2224);
+        tmp.set(m.left + in, m.top + in * 0.9f, m.right - in, m.bottom - in);
+        canvas.drawRoundRect(tmp, r * 1.6f, r * 1.6f, capPaint);
+        strokePaint.setColor(skin.keyPrint);
+        if (mountScrews == null) {
+            float d = getResources().getDisplayMetrics().density;
+            mountScrews = new Screws(Math.max(d * 4, min * 0.055f), Math.max(d * 1.6f, min * 0.025f));
+        }
+        mountScrews.setBounds((int) m.left, (int) m.top, (int) m.right, (int) m.bottom);
+        mountScrews.draw(canvas);
+    }
+
+    /** The badge letter on a small light tab, overlapping the mount's top-right corner and the cap's. */
+    private void drawBadgeTab(Canvas canvas, RectF cap) {
+        float s = Math.min(mount.width(), mount.height()) * 0.17f;
+        float x = cap.right - s * 0.55f, y = cap.top - s * 0.45f;
+        tmp.set(x, y, x + s, y + s);
+        float r = s * 0.14f;
+        capPaint.setShader(null);
+        capPaint.setColor(0xFFDCE0DF);
+        canvas.drawRoundRect(tmp, r, r, capPaint);
+        strokePaint.setColor(0xFF2B3033);
+        strokePaint.setStrokeWidth(Math.max(1f, s * 0.07f));
+        canvas.drawRoundRect(tmp, r, r, strokePaint);
+        strokePaint.setColor(skin.keyPrint);
+        int print = subPaint.getColor();
+        subPaint.setColor(0xFF22262A);
+        subPaint.setTextSize(s * 0.70f);
+        subPaint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(badgeText, tmp.centerX(), tmp.centerY() - (subPaint.descent() + subPaint.ascent()) / 2, subPaint);
+        subPaint.setTextAlign(Paint.Align.LEFT);
+        subPaint.setColor(print);
+    }
+
+    /** A vertical chrome rail with rounded ends, guarding a lamp against knocks. */
+    private void drawGuard(Canvas canvas, float cx, float cy, float width, float height) {
+        tmp.set(cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2);
+        capPaint.setShader(null);
+        capPaint.setColor(0x66000000);
+        canvas.drawRoundRect(tmp.left + width * 0.25f, tmp.top + width * 0.3f, tmp.right + width * 0.25f,
+                tmp.bottom + width * 0.3f, width / 2, width / 2, capPaint);
+        capPaint.setShader(new LinearGradient(tmp.left, 0, tmp.right, 0,
+                new int[]{0xFF6E7477, 0xFFF2F4F3, 0xFFA5ABAD, 0xFF5A6063}, new float[]{0f, 0.35f, 0.7f, 1f},
+                Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(tmp, width / 2, width / 2, capPaint);
+        capPaint.setShader(null);
+        strokePaint.setColor(0xFF2B3033);
+        strokePaint.setStrokeWidth(Math.max(1f, width * 0.1f));
+        canvas.drawRoundRect(tmp, width / 2, width / 2, strokePaint);
+        strokePaint.setColor(skin.keyPrint);
         capPaint.setColor(0xFF000000);
     }
 
@@ -586,7 +683,9 @@ final class KeyButton extends View {
         mainPaint.setTextAlign(Paint.Align.LEFT);
         subPaint.setTextAlign(Paint.Align.LEFT);
 
-        if (badgeText != null && skin.badgeOutside != 0) {
+        if (badgeText != null && skin.keyMounts) {
+            drawBadgeTab(canvas, cap);
+        } else if (badgeText != null && skin.badgeOutside != 0) {
             drawOutsideBadge(canvas, cap);
         } else if (badgeText != null) {
             float s = Math.min(cap.height(), cap.width()) * 0.18f;

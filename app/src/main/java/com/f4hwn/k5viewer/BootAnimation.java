@@ -22,6 +22,8 @@ final class BootAnimation {
     static final int SIGNAL_LOCK = 5;
     /** High contrast: the model name and a progress bar; no motion beyond the bar, no flashing. */
     static final int PROGRESS = 6;
+    /** Lunar lander: a lander game, the craft braking down onto the 5X pad under its HUD. */
+    static final int LANDER = 7;
 
     private BootAnimation() {}
 
@@ -36,6 +38,7 @@ final class BootAnimation {
             case BOOT_SCROLL: return bootScroll(r, t);
             case SIGNAL_LOCK: return signalLock(r, t);
             case PROGRESS: return progress(r, t, model);
+            case LANDER: return lander(r, t);
             default: return false;
         }
     }
@@ -408,5 +411,94 @@ final class BootAnimation {
         int fill = Math.round((w - 8) * easeOut(t / 1400f));
         r.fill(x + 4, y + 4, fill, h - 8);
         return t < 1800;
+    }
+
+    // ---- Lunar lander ----
+
+    /** Jagged moonscape, left to right; the flat stretches are the landing pads. */
+    private static final int[][] TERRAIN = {
+            {0, 50}, {7, 44}, {13, 52}, {20, 47}, {27, 52}, {37, 52}, {43, 47}, {50, 43}, {56, 48},
+            {63, 42}, {70, 49}, {79, 55}, {97, 55}, {103, 45}, {110, 52}, {117, 41}, {127, 47},
+    };
+    private static final String[] LANDER_SPRITE = {
+            "..#####..",
+            ".#.....#.",
+            ".#.###.#.",
+            ".#.....#.",
+            "#########",
+            ".#.....#.",
+            "#.......#",
+    };
+    private static final int DESCENT_MS = 2600;
+    /** Where the lander starts, and where it sets down on the 5X pad (sprite top-left). */
+    private static final int LANDER_X0 = 4, LANDER_Y0 = 17, PAD_X = 84, PAD_Y = 55 - 7;
+
+    /** The lander's top-left corner at {@code t} ms: drifting right, braking to a soft touchdown. */
+    private static double[] landerAt(long t) {
+        float k = clamp(t / (float) DESCENT_MS);
+        double x = LANDER_X0 + (PAD_X - LANDER_X0) * easeOut(k * 1.25f);
+        // slow to start sinking (clearing the peaks), braked to zero at touchdown
+        double y = LANDER_Y0 + (PAD_Y - LANDER_Y0) * (3 * k * k - 2 * k * k * k);
+        return new double[]{x, y};
+    }
+
+    /**
+     * A lander game: vector terrain with 2X and 5X pads, the fuel, altitude and speed readouts,
+     * the craft firing its descent engine and braking thruster down onto the 5X pad, a puff of
+     * dust, then the landing message and the points.
+     */
+    private static boolean lander(Raster r, long t) {
+        for (int i = 1; i < TERRAIN.length; i++) {
+            r.line(TERRAIN[i - 1][0], TERRAIN[i - 1][1], TERRAIN[i][0], TERRAIN[i][1]);
+        }
+        // the pads' score multipliers, under them
+        r.text("2X", 27, 55, 1);
+        r.text("5X", 83, 57, 1);
+        // a few stars, clear of the messages
+        for (int[] s : new int[][]{{40, 17}, {101, 18}, {6, 31}, {122, 34}, {18, 39}, {112, 27}}) r.set(s[0], s[1]);
+
+        long u = Math.min(t, DESCENT_MS);
+        double[] p = landerAt(u), q = landerAt(Math.max(0, u - 100));
+        int x = (int) Math.round(p[0]), y = (int) Math.round(p[1]);
+        boolean flying = t < DESCENT_MS;
+        // readouts: speeds from the last 100 ms, scaled up like a game's
+        int hs = flying ? (int) Math.round((p[0] - q[0]) * 40) : 0;
+        int vs = flying ? (int) Math.round((p[1] - q[1]) * 40) : 0;
+        int alt = (int) Math.round((PAD_Y - p[1]) * 25);
+        int fuel = 840 - (int) (u * 0.21f);
+        r.text(String.format(java.util.Locale.ROOT, "FUEL %04d", fuel), 0, 0, 1);
+        r.text(String.format(java.util.Locale.ROOT, "ALT %04d", alt), 81, 0, 1);
+        r.text(String.format(java.util.Locale.ROOT, "HS %03d", hs), 0, 8, 1);
+        r.text(String.format(java.util.Locale.ROOT, "VS %03d", vs), 93, 8, 1);
+
+        r.blit(LANDER_SPRITE, x, y);
+        if (flying) {
+            // descent engine: a flickering flame under the craft, shorter as it slows down
+            float k = u / (float) DESCENT_MS;
+            int len = 2 + Math.round(5 * (1 - k)) + (int) ((t / 70) % 2);
+            for (int j = 0; j < len; j++) {
+                int half = j < 3 ? 1 : 0;
+                r.line(x + 4 - half, y + 7 + j, x + 4 + half, y + 7 + j);
+            }
+            // braking the drift: puffs from the thruster on the leading side
+            if (hs > 6 && (t / 90) % 2 == 0) {
+                r.set(x + 10, y + 2);
+                r.set(x + 12, y + 1);
+                r.set(x + 12, y + 3);
+            }
+            return true;
+        }
+        long after = t - DESCENT_MS;
+        if (after < 450) {
+            // dust thrown out along the pad
+            int d = 2 + (int) (after / 45);
+            for (int s = -1; s <= 1; s += 2) {
+                r.set(x + 4 + s * (5 + d), 53 - (int) (after / 150));
+                r.set(x + 4 + s * (3 + d / 2), 54);
+            }
+        }
+        if (after > 300) r.textCentered("GOOD LANDING", 19, 1);
+        if (after > 800) r.textCentered("5X  250 POINTS", 28, 1);
+        return after < 1900;
     }
 }
