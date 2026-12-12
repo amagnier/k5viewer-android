@@ -101,3 +101,10 @@ The 1024-byte frame is a row-major 128×64 bitmap: 16 bytes per row, bit 0 is
 the leftmost pixel, and a set bit is a dark pixel. Flags: bit 0 = deep sleep,
 bit 1 = red LED, bit 2 = green LED. The radio only transmits while the host
 asserts DTR, and the app sets it when it connects.
+
+## Thanks
+
+- [egzumer](https://github.com/egzumer/), for the [Quansheng UV-K5 firmware](https://github.com/egzumer/Quansheng_UV-K5_Firmware).
+- [F4HWN](https://github.com/armel), for the F4HWN firmware for Quansheng radios.
+- The [UV-K5 UV-K1 France](https://www.facebook.com/search/top?q=uv-k5%20uv-k1%20france)
+  Facebook group.
