@@ -21,22 +21,36 @@ all of them on the [screenshots page](docs/README.md#screenshots).
 ## Documentation
 
 The [documentation page](docs/README.md) covers the
-[screenshots](docs/README.md#screenshots) of every theme, the
-[requirements](docs/README.md#requirements) (firmware build options, phone,
-OTG adapter), the [start-up animations](docs/README.md#start-up-animations) of
-each theme and the [protocol summary](docs/README.md#protocol-summary).
+[screenshots](docs/README.md#screenshots) and the
+[start-up animations](docs/README.md#start-up-animations) of every theme, the
+[protocol summary](docs/README.md#protocol-summary) and how to
+[build from source](docs/README.md#build--install-from-source).
 
-## Build & install
+## Requirements
 
-Check the [requirements](docs/README.md#requirements) first.
+- Firmware built with `ENABLE_FEAT_F4HWN_K5VIEWER` and `ENABLE_USB`. Every
+  preset except `Custom` (Fusion, FieldOps, Transfer, Labs, Max) has both.
+- An Android 8.0+ phone with USB host (OTG) support.
+- A **USB-C (male) to USB-A (female) OTG adapter** and a USB-A to USB-C data
+  cable. A direct USB-C to USB-C cable does not work: the radio's USB-C port
+  doesn't signal the phone (no CC pull-down resistor), so the phone never
+  switches to host mode and the app shows "NO RADIO". The OTG adapter forces
+  host mode.
 
-```sh
-echo "sdk.dir=/path/to/android/sdk" > local.properties   # or set ANDROID_HOME
-./gradlew assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
-```
+## Install
 
-You can also copy `app-debug.apk` to the phone and open it there.
+1. On the phone, open the
+   [releases page](https://github.com/amagnier/k5viewer-android/releases/) and
+   download the `.apk` file of the latest release.
+2. Open the downloaded file, from the download notification or the Files app.
+3. Android asks to allow installing apps from this source (your browser or the
+   Files app) the first time. Allow it, then go back and tap **Install**.
+4. If Play Protect warns about an unknown app, tap **More details** then
+   **Install anyway**: the app is signed by its author, not distributed through
+   Google Play.
+
+To build the APK yourself instead, see
+[Build & install from source](docs/README.md#build--install-from-source).
 
 ## Usage
 

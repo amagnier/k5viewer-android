@@ -3,9 +3,9 @@
 Back to the [main README](../README.md).
 
 - [Screenshots](#screenshots)
-- [Requirements](#requirements)
 - [Start-up animations](#start-up-animations)
 - [Protocol summary](#protocol-summary)
+- [Build & install from source](#build--install-from-source)
 
 ## Screenshots
 
@@ -21,17 +21,6 @@ the radio reports. Quansheng-amp, Quansheng Boy, Quansheng-PIP and High contrast
 | Quansheng Boy | <img src="screenshots/pocket-portrait.png" width="160"> | <img src="screenshots/pocket-landscape.png" width="356"> | <img src="screenshots/pocket-lcd-only.png" width="356"> |
 | Quansheng-PIP | <img src="screenshots/wrist-portrait.png" width="160"> | <img src="screenshots/wrist-landscape.png" width="356"> | <img src="screenshots/wrist-lcd-only.png" width="356"> |
 | Desk transceiver | <img src="screenshots/desk-portrait.png" width="160"> | <img src="screenshots/desk-landscape.png" width="356"> | <img src="screenshots/desk-lcd-only.png" width="356"> |
-
-## Requirements
-
-- Firmware built with `ENABLE_FEAT_F4HWN_K5VIEWER` and `ENABLE_USB`. Every
-  preset except `Custom` (Fusion, FieldOps, Transfer, Labs, Max) has both.
-- An Android 8.0+ phone with USB host (OTG) support.
-- A **USB-C (male) to USB-A (female) OTG adapter** and a USB-A to USB-C data
-  cable. A direct USB-C to USB-C cable does not work: the radio's USB-C port
-  doesn't signal the phone (no CC pull-down resistor), so the phone never
-  switches to host mode and the app shows "NO RADIO". The OTG adapter forces
-  host mode.
 
 ## Start-up animations
 
@@ -66,3 +55,13 @@ The 1024-byte frame is a row-major 128×64 bitmap: 16 bytes per row, bit 0 is
 the leftmost pixel, and a set bit is a dark pixel. Flags: bit 0 = deep sleep,
 bit 1 = red LED, bit 2 = green LED. The radio only transmits while the host
 asserts DTR, and the app sets it when it connects.
+
+## Build & install from source
+
+```sh
+echo "sdk.dir=/path/to/android/sdk" > local.properties   # or set ANDROID_HOME
+./gradlew assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+You can also copy `app-debug.apk` to the phone and open it there.
