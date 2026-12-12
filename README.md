@@ -30,7 +30,7 @@ The [documentation page](docs/README.md) covers the
 
 - Firmware built with `ENABLE_FEAT_F4HWN_K5VIEWER` and `ENABLE_USB`. Every
   preset except `Custom` (Fusion, FieldOps, Transfer, Labs, Max) has both.
-- An Android 8.0+ phone with USB host (OTG) support.
+- An Android 8.0+ phone or tablet with USB host (OTG) support.
 - A **USB-C (male) to USB-A (female) OTG adapter** and a USB-A to USB-C data
   cable. A direct USB-C to USB-C cable does not work: the radio's USB-C port
   doesn't signal the phone (no CC pull-down resistor), so the phone never
