@@ -88,3 +88,10 @@ the key release can't be guaranteed.
 - [F4HWN](https://github.com/armel), for the F4HWN firmware for Quansheng radios.
 - The [UV-K5 UV-K1 France](https://www.facebook.com/search/top?q=uv-k5%20uv-k1%20france)
   Facebook group.
+
+## License
+
+Copyright 2026 Antoine Magnier
+
+Licensed under the [Apache License, Version 2.0](LICENSE), the same license as
+the F4HWN firmware.
