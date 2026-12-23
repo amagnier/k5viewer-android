@@ -10,8 +10,8 @@ android {
         applicationId = 'com.f4hwn.k5viewer'
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = '1.0-beta5'
+        versionCode = 6
+        versionName = '1.1.0'
     }
 
     // Release key from ~/.gradle/gradle.properties (K5VIEWER_STORE_FILE, ...), never in the repo
